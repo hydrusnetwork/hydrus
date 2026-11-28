@@ -511,8 +511,7 @@ class ReviewAccountsPanel( QW.QWidget ):
         
         self._status_st = ClientGUICommon.BetterStaticText( self._accounts_box )
         
-        # TODO: why is this a 'single select' checkbox??? it should be a radio box list or a normal list or something
-        # ListAccounts above seems to use a normal list, so why not that here?
+        # this is a checkboxlist and not a normal list because we need to select which guys to action
         self._account_list = ClientGUICommon.BetterCheckBoxList( self._accounts_box )
         self._account_list.setSelectionMode( QW.QAbstractItemView.SelectionMode.SingleSelection )
         
