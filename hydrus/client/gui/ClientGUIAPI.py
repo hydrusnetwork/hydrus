@@ -98,8 +98,6 @@ class EditAPIPermissionsPanel( ClientGUIScrolledPanels.EditPanel ):
         self._basic_permissions.SetHeightBasedOnContents()
         self._basic_permissions.sortItems()
         
-        self._check_all_permissions_button = ClientGUICommon.BetterButton( self._permissions_panel, 'check all permissions', self._CheckAllPermissions )
-        
         search_tag_filter = api_permissions.GetSearchTagFilter()
         
         message = 'The API will only permit searching for tags that pass through this filter.'
@@ -136,7 +134,6 @@ class EditAPIPermissionsPanel( ClientGUIScrolledPanels.EditPanel ):
         
         self._permissions_panel.Add( ClientGUICommon.WrapInText( self._permits_everything, self._permissions_panel, 'permits everything: ' ), CC.FLAGS_EXPAND_PERPENDICULAR )
         self._permissions_panel.Add( self._basic_permissions, CC.FLAGS_EXPAND_BOTH_WAYS )
-        self._permissions_panel.Add( self._check_all_permissions_button, CC.FLAGS_EXPAND_PERPENDICULAR )
         self._permissions_panel.Add( ClientGUICommon.WrapInText( self._search_tag_filter, self._permissions_panel, 'tag search permissions: ' ), CC.FLAGS_EXPAND_PERPENDICULAR )
         
         vbox = QP.VBoxLayout()
@@ -207,28 +204,16 @@ class EditAPIPermissionsPanel( ClientGUIScrolledPanels.EditPanel ):
         if self._permits_everything.isChecked():
             
             self._basic_permissions.setEnabled( False )
-            self._check_all_permissions_button.setEnabled( False )
             self._search_tag_filter.setEnabled( False )
             
         else:
             
             self._basic_permissions.setEnabled( True )
-            self._check_all_permissions_button.setEnabled( True )
             self._search_tag_filter.setEnabled( True )
             
             can_search = ClientAPI.CLIENT_API_PERMISSION_SEARCH_FILES in self._basic_permissions.GetValue()
             
             self._search_tag_filter.setEnabled( can_search )
-            
-            self._check_all_permissions_button.setEnabled( False )
-            
-            for i in range( self._basic_permissions.count() ):
-                
-                if not self._basic_permissions.IsChecked( i ):
-                    
-                    self._check_all_permissions_button.setEnabled( True )
-                    
-                
             
         
     

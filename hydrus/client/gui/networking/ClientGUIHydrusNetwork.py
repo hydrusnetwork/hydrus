@@ -511,6 +511,8 @@ class ReviewAccountsPanel( QW.QWidget ):
         
         self._status_st = ClientGUICommon.BetterStaticText( self._accounts_box )
         
+        # TODO: why is this a 'single select' checkbox??? it should be a radio box list or a normal list or something
+        # ListAccounts above seems to use a normal list, so why not that here?
         self._account_list = ClientGUICommon.BetterCheckBoxList( self._accounts_box )
         self._account_list.setSelectionMode( QW.QAbstractItemView.SelectionMode.SingleSelection )
         
@@ -546,7 +548,7 @@ class ReviewAccountsPanel( QW.QWidget ):
         
         #
         
-        self._account_list.itemClicked.connect( self._AccountClicked )
+        self._account_list.checkBoxListChanged.connect( self._AccountClicked )
         
     
     def _AccountClicked( self ):
@@ -555,11 +557,9 @@ class ReviewAccountsPanel( QW.QWidget ):
         
         if len( selected_indices ) > 0:
             
-            item = self._account_list.item( selected_indices[0] )
+            account_key = self._account_list.GetData( selected_indices[0] )
             
             account_info_components = []
-            
-            account_key = item.data( QC.Qt.ItemDataRole.UserRole )
             
             my_admin_account = self._service.GetAccount()
             
@@ -643,7 +643,7 @@ class ReviewAccountsPanel( QW.QWidget ):
         account_identifiers = self._account_identifiers
         service = self._service
         
-        pre_refresh_selected_account_keys = { item.data( QC.Qt.ItemDataRole.UserRole ) for item in self._account_list.selectedItems() }
+        pre_refresh_selected_account_keys = { self._account_list.GetData( index ) for index in self._account_list.GetSelectedIndices() }
         
         checked_account_keys = self.GetCheckedAccountKeys()
         
@@ -731,10 +731,6 @@ class ReviewAccountsPanel( QW.QWidget ):
             
             for account_key in account_keys_sorted:
                 
-                item = QW.QListWidgetItem()
-                
-                item.setFlags( item.flags() | QC.Qt.ItemFlag.ItemIsUserCheckable )
-                
                 account = self._account_keys_to_accounts[ account_key ]
                 
                 text = account.GetSingleLineTitle()
@@ -744,20 +740,9 @@ class ReviewAccountsPanel( QW.QWidget ):
                     text = 'THIS IS YOU: {}'.format( text )
                     
                 
-                item.setText( text )
+                starts_checked = not self._done_first_fetch or account_key in checked_account_keys
                 
-                if not self._done_first_fetch or account_key in checked_account_keys:
-                    
-                    item.setCheckState( QC.Qt.CheckState.Checked )
-                    
-                else:
-                    
-                    item.setCheckState( QC.Qt.CheckState.Unchecked )
-                    
-                
-                item.setData( QC.Qt.ItemDataRole.UserRole, account_key )
-                
-                self._account_list.addItem( item )
+                item = self._account_list.Append( text, account_key, starts_checked = starts_checked )
                 
                 if account_key in pre_refresh_selected_account_keys:
                     
@@ -772,9 +757,9 @@ class ReviewAccountsPanel( QW.QWidget ):
             
             if self._account_list.count() > 0:
                 
-                if len( self._account_list.selectedItems() ) == 0:
+                if len( self._account_list.GetSelectedIndices() ) == 0:
                     
-                    self._account_list.item( 0 ).setSelected( True )
+                    self._account_list.Select( 0 )
                     
                 
                 self._AccountClicked()
@@ -812,17 +797,7 @@ class ReviewAccountsPanel( QW.QWidget ):
     
     def GetCheckedAccountKeys( self ):
         
-        account_keys = set()
-        
-        for i in range( self._account_list.count() ):
-            
-            item = self._account_list.item( i )
-            
-            if item.checkState() == QC.Qt.CheckState.Checked:
-                
-                account_keys.add( item.data( QC.Qt.ItemDataRole.UserRole ) )
-                
-            
+        account_keys = { self._account_list.GetData( index ) for index in self._account_list.GetCheckedIndices() }
         
         return account_keys
         
@@ -841,15 +816,13 @@ class ReviewAccountsPanel( QW.QWidget ):
     
     def UncheckAccountKey( self, account_key: bytes ):
         
-        for i in range( self._account_list.count() ):
+        for index in range( self._account_list.count() ):
             
-            item = self._account_list.item( i )
+            checkbox_account_key = self._account_list.GetData( index )
             
-            checked_account_key = item.data( QC.Qt.ItemDataRole.UserRole )
-            
-            if checked_account_key == account_key:
+            if checkbox_account_key == account_key:
                 
-                item.setCheckState( QC.Qt.CheckState.Unchecked )
+                self._account_list.Check( index, False )
                 
                 return
                 
@@ -858,17 +831,15 @@ class ReviewAccountsPanel( QW.QWidget ):
     
     def UncheckNullAccount( self ):
         
-        for i in range( self._account_list.count() ):
+        for index in range( self._account_list.count() ):
             
-            item = self._account_list.item( i )
+            checkbox_account_key = self._account_list.GetData( index )
             
-            account_key = item.data( QC.Qt.ItemDataRole.UserRole )
-            
-            account = self._account_keys_to_accounts[ account_key ]
+            account = self._account_keys_to_accounts[ checkbox_account_key ]
             
             if account.IsNullAccount():
                 
-                item.setCheckState( QC.Qt.CheckState.Unchecked )
+                self._account_list.Check( index, False )
                 
                 return
                 

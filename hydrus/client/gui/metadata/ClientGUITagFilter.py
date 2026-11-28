@@ -1035,16 +1035,16 @@ class EditTagFilterPanel( ClientGUIScrolledPanels.EditPanel ):
             
             for index in range( self._simple_whitelist_global_checkboxes.count() ):
                 
-                check = self._simple_whitelist_global_checkboxes.GetData( index ) in whitelist_tag_slices
+                checked = self._simple_whitelist_global_checkboxes.GetData( index ) in whitelist_tag_slices
                 
-                self._simple_whitelist_global_checkboxes.Check( index, check )
+                self._simple_whitelist_global_checkboxes.Check( index, checked )
                 
             
             for index in range( self._simple_whitelist_namespace_checkboxes.count() ):
                 
-                check = self._simple_whitelist_namespace_checkboxes.GetData( index ) in whitelist_tag_slices
+                checked = self._simple_whitelist_namespace_checkboxes.GetData( index ) in whitelist_tag_slices
                 
-                self._simple_whitelist_namespace_checkboxes.Check( index, check )
+                self._simple_whitelist_namespace_checkboxes.Check( index, checked )
                 
             
         else:
@@ -1053,15 +1053,8 @@ class EditTagFilterPanel( ClientGUIScrolledPanels.EditPanel ):
             
             self._simple_whitelist.SetTagSlices( '' )
             
-            for index in range( self._simple_whitelist_global_checkboxes.count() ):
-                
-                self._simple_whitelist_global_checkboxes.Check( index, False )
-                
-            
-            for index in range( self._simple_whitelist_namespace_checkboxes.count() ):
-                
-                self._simple_whitelist_namespace_checkboxes.Check( index, False )
-                
+            self._simple_whitelist_global_checkboxes.CheckNone()
+            self._simple_whitelist_namespace_checkboxes.CheckNone()
             
         
         #
@@ -1087,16 +1080,16 @@ class EditTagFilterPanel( ClientGUIScrolledPanels.EditPanel ):
             
             for index in range( self._simple_blacklist_global_checkboxes.count() ):
                 
-                check = self._simple_blacklist_global_checkboxes.GetData( index ) in blacklist_tag_slices
+                checked = self._simple_blacklist_global_checkboxes.GetData( index ) in blacklist_tag_slices
                 
-                self._simple_blacklist_global_checkboxes.Check( index, check )
+                self._simple_blacklist_global_checkboxes.Check( index, checked )
                 
             
             for index in range( self._simple_blacklist_namespace_checkboxes.count() ):
                 
-                check = self._simple_blacklist_namespace_checkboxes.GetData( index ) in blacklist_tag_slices
+                checked = self._simple_blacklist_namespace_checkboxes.GetData( index ) in blacklist_tag_slices
                 
-                self._simple_blacklist_namespace_checkboxes.Check( index, check )
+                self._simple_blacklist_namespace_checkboxes.Check( index, checked )
                 
             
         else:
@@ -1105,15 +1098,8 @@ class EditTagFilterPanel( ClientGUIScrolledPanels.EditPanel ):
             
             self._simple_blacklist.SetTagSlices( '' )
             
-            for index in range( self._simple_blacklist_global_checkboxes.count() ):
-                
-                self._simple_blacklist_global_checkboxes.Check( index, False )
-                
-            
-            for index in range( self._simple_blacklist_namespace_checkboxes.count() ):
-                
-                self._simple_blacklist_namespace_checkboxes.Check( index, False )
-                
+            self._simple_blacklist_global_checkboxes.CheckNone()
+            self._simple_blacklist_namespace_checkboxes.CheckNone()
             
         
         #

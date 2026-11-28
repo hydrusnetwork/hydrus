@@ -326,13 +326,13 @@ class SidebarPetitions( ClientGUISidebarCore.Sidebar ):
         self._sort_by_left.setEnabled( False )
         self._sort_by_right.setEnabled( False )
         
-        self._contents_add = ClientGUICommon.BetterCheckBoxList( self._petition_panel )
+        self._contents_add = ClientGUICommon.BetterCheckBoxList( self._petition_panel, allow_all_none_buttons = False )
         self._contents_add.itemDoubleClicked.connect( self.ContentsAddDoubleClick )
         self._contents_add.setHorizontalScrollBarPolicy( QC.Qt.ScrollBarPolicy.ScrollBarAlwaysOff )
         
         self._contents_add.SetHeightNumChars( 20 )
         
-        self._contents_delete = ClientGUICommon.BetterCheckBoxList( self._petition_panel )
+        self._contents_delete = ClientGUICommon.BetterCheckBoxList( self._petition_panel, allow_all_none_buttons = False )
         self._contents_delete.itemDoubleClicked.connect( self.ContentsDeleteDoubleClick )
         self._contents_delete.setHorizontalScrollBarPolicy( QC.Qt.ScrollBarPolicy.ScrollBarAlwaysOff )
         
@@ -477,28 +477,14 @@ class SidebarPetitions( ClientGUISidebarCore.Sidebar ):
     
     def _CheckAll( self ):
         
-        for i in range( self._contents_add.count() ):
-            
-            self._contents_add.Check( i, True )
-            
-        
-        for i in range( self._contents_delete.count() ):
-            
-            self._contents_delete.Check( i, True )
-            
+        self._contents_add.CheckAll()
+        self._contents_delete.CheckAll()
         
     
     def _CheckNone( self ):
         
-        for i in range( self._contents_add.count() ):
-            
-            self._contents_add.Check( i, False )
-            
-        
-        for i in range( self._contents_delete.count() ):
-            
-            self._contents_delete.Check( i, False )
-            
+        self._contents_add.CheckNone()
+        self._contents_delete.CheckNone()
         
     
     def _ClearCurrentPetition( self ):
@@ -755,8 +741,8 @@ class SidebarPetitions( ClientGUISidebarCore.Sidebar ):
             self._contents_add.clear()
             self._contents_delete.clear()
             
-            self._contents_add.hide()
-            self._contents_delete.hide()
+            self._contents_add.setVisible( False )
+            self._contents_delete.setVisible( False )
             
             self._process.setEnabled( False )
             self._copy_account_key_button.setEnabled( False )
@@ -968,16 +954,12 @@ class SidebarPetitions( ClientGUISidebarCore.Sidebar ):
         
         for i in self._contents_add.GetSelectedIndices():
             
-            flipped_state = not self._contents_add.IsChecked( i )
-            
-            self._contents_add.Check( i, flipped_state )
+            self._contents_add.Flip( i )
             
         
         for i in self._contents_delete.GetSelectedIndices():
             
-            flipped_state = not self._contents_delete.IsChecked( i )
-            
-            self._contents_delete.Check( i, flipped_state )
+            self._contents_delete.Flip( i )
             
         
     
@@ -1157,17 +1139,12 @@ class SidebarPetitions( ClientGUISidebarCore.Sidebar ):
             
             ideal_height_in_rows = max( 1, min( 20, len( contents_and_checks ) ) )
             
-            pixels_per_row = contents.sizeHintForRow( 0 )
-            
         else:
             
             ideal_height_in_rows = 1
-            ( width_gumpf, pixels_per_row ) = ClientGUIFunctions.ConvertTextToPixels( self, ( 20, 1 ) )
             
         
-        ideal_height_in_pixels = ( ideal_height_in_rows * pixels_per_row ) + ( contents.frameWidth() * 2 )
-        
-        contents.setFixedHeight( ideal_height_in_pixels )
+        contents.SetHeightNumChars( ideal_height_in_rows )
         
     
     def _SetCurrentPetition( self, petition: HydrusNetwork.Petition ):

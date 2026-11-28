@@ -485,27 +485,54 @@ class ExpandCollapseArrowButton( BetterButton ):
         
     
 
-class BetterCheckBoxList( QW.QListWidget ):
+class BetterCheckBoxList( QW.QWidget ):
     
+    clicked = QC.Signal( QC.QModelIndex )
+    itemDoubleClicked = QC.Signal( QW.QListWidgetItem )
     checkBoxListChanged = QC.Signal()
     rightClicked = QC.Signal()
     
-    def __init__( self, parent: QW.QWidget ):
+    def __init__( self, parent: QW.QWidget, allow_all_none_buttons = True, start_with_check_all_none_hidden = True ):
         
         super().__init__( parent )
         
-        self.itemClicked.connect( self._ItemCheckStateChanged )
+        self._allow_all_none_buttons = allow_all_none_buttons
+        self._start_with_check_all_none_hidden = start_with_check_all_none_hidden
         
-        self.setSelectionMode( QW.QAbstractItemView.SelectionMode.ExtendedSelection )
+        self._checkbox_list = QW.QListWidget( self )
         
-        self.setEditTriggers( QW.QAbstractItemView.EditTrigger.NoEditTriggers )
+        self._checkbox_list.itemClicked.connect( self.checkBoxListChanged )
         
-        self.setUniformItemSizes( True )
+        self._checkbox_list.setSelectionMode( QW.QAbstractItemView.SelectionMode.ExtendedSelection )
         
-    
-    def _ItemCheckStateChanged( self, item ):
+        self._checkbox_list.setEditTriggers( QW.QAbstractItemView.EditTrigger.NoEditTriggers )
         
-        self.checkBoxListChanged.emit()
+        self._checkbox_list.setUniformItemSizes( True )
+        
+        self._check_all = BetterButton( self, 'all', self.CheckAll )
+        self._check_none = BetterButton( self, 'none', self.CheckNone )
+        
+        if self._start_with_check_all_none_hidden or not self._allow_all_none_buttons:
+            
+            self._check_all.setVisible( False )
+            self._check_none.setVisible( False )
+            
+        
+        vbox = QP.VBoxLayout()
+        
+        QP.AddToLayout( vbox, self._checkbox_list, CC.FLAGS_EXPAND_BOTH_WAYS )
+        
+        hbox = QP.HBoxLayout()
+        
+        QP.AddToLayout( hbox, self._check_all, CC.FLAGS_CENTER_PERPENDICULAR_EXPAND_DEPTH )
+        QP.AddToLayout( hbox, self._check_none, CC.FLAGS_CENTER_PERPENDICULAR_EXPAND_DEPTH )
+        
+        QP.AddToLayout( vbox, hbox, CC.FLAGS_EXPAND_PERPENDICULAR )
+        
+        self.setLayout( vbox )
+        
+        self._checkbox_list.clicked.connect( self.clicked )
+        self._checkbox_list.itemDoubleClicked.connect( self.itemDoubleClicked )
         
     
     def Append( self, text, data, starts_checked = False ):
@@ -522,22 +549,60 @@ class BetterCheckBoxList( QW.QListWidget ):
         
         item.setData( QC.Qt.ItemDataRole.UserRole, data )
         
-        self.addItem( item )
+        self._checkbox_list.addItem( item )
         
-        self._ItemCheckStateChanged( item )
+        self.checkBoxListChanged.emit()
+        
+        if self._allow_all_none_buttons and self._start_with_check_all_none_hidden and self._checkbox_list.count() == 4:
+            
+            self._check_all.setVisible( True )
+            self._check_none.setVisible( True )
+            
         
         return item
+        
+    
+    def clear( self ):
+        
+        self._checkbox_list.clear()
+        
+        if self._start_with_check_all_none_hidden:
+            
+            self._check_all.setVisible( False )
+            self._check_none.setVisible( False )
+            
+        
+    
+    def count( self ):
+        
+        return self._checkbox_list.count()
         
     
     def Check( self, index: int, value: bool = True ):
         
         qt_state = QC.Qt.CheckState.Checked if value else QC.Qt.CheckState.Unchecked
         
-        item = self.item( index )
+        item = self._checkbox_list.item( index )
         
         item.setCheckState( qt_state )
         
-        self._ItemCheckStateChanged( item )
+        self.checkBoxListChanged.emit()
+        
+    
+    def CheckAll( self ):
+        
+        for i in range( self._checkbox_list.count() ):
+            
+            self.Check( i, True )
+            
+        
+    
+    def CheckNone( self ):
+        
+        for i in range( self._checkbox_list.count() ):
+            
+            self.Check( i, False )
+            
         
     
     def Flip( self, index: int ):
@@ -547,19 +612,19 @@ class BetterCheckBoxList( QW.QListWidget ):
     
     def GetData( self, index: int ):
         
-        return self.item( index ).data( QC.Qt.ItemDataRole.UserRole )
+        return self._checkbox_list.item( index ).data( QC.Qt.ItemDataRole.UserRole )
         
     
     def GetCheckedIndices( self ) -> list[ int ]:
         
-        checked_indices = [ i for i in range( self.count() ) if self.IsChecked( i ) ]
+        checked_indices = [ i for i in range( self._checkbox_list.count() ) if self.IsChecked( i ) ]
         
         return checked_indices
         
     
-    def GetSelectedIndices( self ):
+    def GetSelectedIndices( self ) -> list[ int ]:
         
-        selected_indices = [ i for i in range( self.count() ) if self.IsSelected( i ) ]
+        selected_indices = [ i for i in range( self._checkbox_list.count() ) if self.IsSelected( i ) ]
         
         return selected_indices
         
@@ -573,17 +638,37 @@ class BetterCheckBoxList( QW.QListWidget ):
     
     def IsChecked( self, index: int ) -> bool:
         
-        return self.item( index ).checkState() == QC.Qt.CheckState.Checked
+        return self._checkbox_list.item( index ).checkState() == QC.Qt.CheckState.Checked
         
     
     def IsSelected( self, index: int ) -> bool:
         
-        return self.item( index ).isSelected()
+        return self._checkbox_list.item( index ).isSelected()
+        
+    
+    def setHorizontalScrollBarPolicy( self, *args ):
+        
+        self._checkbox_list.setHorizontalScrollBarPolicy( *args )
+        
+    
+    def setSelectionMode( self, *args ):
+        
+        self._checkbox_list.setSelectionMode( *args )
+        
+    
+    def sortItems( self, *args ):
+        
+        self._checkbox_list.sortItems( *args )
+        
+    
+    def Select( self, index: int ):
+        
+        self._checkbox_list.item( index ).setSelected( True )
         
     
     def SetHeightBasedOnContents( self ):
         
-        num_chars = self.count()
+        num_chars = self._checkbox_list.count()
         
         if num_chars > 32:
             
@@ -597,27 +682,27 @@ class BetterCheckBoxList( QW.QListWidget ):
     
     def SetHeightNumChars( self, num_chars: int, clip_virtual_size_too = False ):
         
-        row_height = self.sizeHintForRow( 0 )
+        row_height = self._checkbox_list.sizeHintForRow( 0 )
         
         if row_height == -1:
             
-            row_height = ClientGUIFunctions.ConvertTextToPixelHeight( self, 1 )
+            row_height = ClientGUIFunctions.ConvertTextToPixelHeight( self._checkbox_list, 1 )
             
         
-        height = ( row_height * num_chars ) + ( self.frameWidth() * 2 )
+        height = ( row_height * num_chars ) + ( self._checkbox_list.frameWidth() * 2 )
         
-        self.setFixedHeight( height )
+        self._checkbox_list.setFixedHeight( height )
         
         if clip_virtual_size_too:
             
             # this fixes some weird issue where the vertical scrollbar wants to scroll down to an extra empty row
-            self.viewport().setFixedHeight( row_height * num_chars )
+            self._checkbox_list.viewport().setFixedHeight( row_height * num_chars )
             
         
     
     def SetValue( self, datas: collections.abc.Collection ):
         
-        for index in range( self.count() ):
+        for index in range( self._checkbox_list.count() ):
             
             data = self.GetData( index )
             
@@ -635,7 +720,7 @@ class BetterCheckBoxList( QW.QListWidget ):
             
         else:
             
-            QW.QListWidget.mousePressEvent( self, event )
+            super().mousePressEvent( event )
             
         
     

@@ -310,6 +310,7 @@ class PanelPredicateSystem( QW.QWidget ):
         raise NotImplementedError()
         
     
+
 class PanelPredicateSystemSingle( PanelPredicateSystem ):
     
     def _GetPredicateToInitialisePanelWith( self, predicate: ClientSearchPredicate.Predicate ) -> ClientSearchPredicate.Predicate:
@@ -364,6 +365,7 @@ class PanelPredicateSystemSingle( PanelPredicateSystem ):
         return len( custom_defaults ) > 0
         
     
+
 class PanelPredicateSystemDate( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -766,6 +768,7 @@ class PanelPredicateSystemModifiedDelta( PanelPredicateSystemSingle ):
         return predicates
         
     
+
 class PanelPredicateSystemDuplicateRelationships( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -824,6 +827,7 @@ class PanelPredicateSystemDuplicateRelationships( PanelPredicateSystemSingle ):
         return predicates
         
     
+
 class PanelPredicateSystemDuration( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -947,6 +951,7 @@ class PanelPredicateSystemFileService( PanelPredicateSystemSingle ):
         return predicates
         
     
+
 class PanelPredicateSystemFileViewingStatsViews( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -1022,6 +1027,7 @@ class PanelPredicateSystemFileViewingStatsViews( PanelPredicateSystemSingle ):
         return predicates
         
     
+
 class PanelPredicateSystemFileViewingStatsViewtime( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -1097,6 +1103,7 @@ class PanelPredicateSystemFileViewingStatsViewtime( PanelPredicateSystemSingle )
         return predicates
         
     
+
 class PanelPredicateSystemFramerate( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -1416,6 +1423,7 @@ class PanelPredicateSystemHasNoteName( PanelPredicateSystemSingle ):
         return predicates
         
     
+
 class PanelPredicateSystemHeight( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -1473,6 +1481,7 @@ class PanelPredicateSystemHeight( PanelPredicateSystemSingle ):
         return predicates
         
     
+
 class PanelPredicateSystemKnownURLsExactURL( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -1545,6 +1554,7 @@ class PanelPredicateSystemKnownURLsExactURL( PanelPredicateSystemSingle ):
         return predicates
         
     
+
 class PanelPredicateSystemKnownURLsDomain( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -1619,6 +1629,7 @@ class PanelPredicateSystemKnownURLsDomain( PanelPredicateSystemSingle ):
         return predicates
         
     
+
 class PanelPredicateSystemKnownURLsRegex( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -1705,6 +1716,7 @@ class PanelPredicateSystemKnownURLsRegex( PanelPredicateSystemSingle ):
         return predicates
         
     
+
 class PanelPredicateSystemKnownURLsURLClass( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -1782,6 +1794,7 @@ class PanelPredicateSystemKnownURLsURLClass( PanelPredicateSystemSingle ):
         return predicates
         
     
+
 class PanelPredicateSystemLimit( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -1826,6 +1839,7 @@ class PanelPredicateSystemLimit( PanelPredicateSystemSingle ):
         return predicates
         
     
+
 class PanelPredicateSystemMime( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -1887,6 +1901,7 @@ class PanelPredicateSystemMime( PanelPredicateSystemSingle ):
         return predicates
         
     
+
 class PanelPredicateSystemNumPixels( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -1947,6 +1962,7 @@ class PanelPredicateSystemNumPixels( PanelPredicateSystemSingle ):
         return predicates
         
     
+
 class PanelPredicateSystemNumFrames( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):
@@ -2004,6 +2020,7 @@ class PanelPredicateSystemNumFrames( PanelPredicateSystemSingle ):
         return predicates
         
     
+
 class PanelPredicateSystemNumTags( PanelPredicateSystemSingle ):
     
     def __init__( self, parent, predicate ):

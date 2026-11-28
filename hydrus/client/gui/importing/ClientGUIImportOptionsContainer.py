@@ -300,18 +300,11 @@ class EditImportOptionsOverwritePanel( ClientGUIScrolledPanels.EditPanel ):
     
     def _SetUpOverwrite( self, paste_type: int ):
         
-        for row in range( self._current_import_options_container_checklist_box.count() ):
-            
-            item = self._current_import_options_container_checklist_box.item( row )
-            
-            item.setCheckState( QC.Qt.CheckState.Checked )
-            
+        self._current_import_options_container_checklist_box.CheckAll()
         
-        for row in range( self._pasted_import_options_container_checklist_box.count() ):
+        for index in range( self._pasted_import_options_container_checklist_box.count() ):
             
-            item = self._pasted_import_options_container_checklist_box.item( row )
-            
-            import_options_type = self._pasted_import_options_container_checklist_box.GetData( row )
+            import_options_type = self._pasted_import_options_container_checklist_box.GetData( index )
             
             checked = False
             
@@ -328,14 +321,7 @@ class EditImportOptionsOverwritePanel( ClientGUIScrolledPanels.EditPanel ):
                 checked = self._current_import_options_container.ImportOptionsDiffer( self._pasted_import_options_container, import_options_type )
                 
             
-            if checked:
-                
-                item.setCheckState( QC.Qt.CheckState.Checked )
-                
-            else:
-                
-                item.setCheckState( QC.Qt.CheckState.Unchecked )
-                
+            self._pasted_import_options_container_checklist_box.Check( index, checked )
             
         
         self._UpdateResultList()
