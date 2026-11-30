@@ -1185,23 +1185,36 @@ class Controller( HydrusController.HydrusController ):
         
         from hydrus.client.files import ClientFilesManager
         
-        def qt_code( missing_subfolders ):
+        def qt_code( missing_subfolders_as_of_this_attempt ):
             
             from hydrus.client.gui import ClientGUITopLevelWindowsPanels
             
-            with ClientGUITopLevelWindowsPanels.DialogManage( None, 'repair file system' ) as dlg:
+            with ClientGUITopLevelWindowsPanels.DialogEdit( None, 'repair file system' ) as dlg:
                 
                 from hydrus.client.gui.panels import ClientGUIRepairFileSystemPanel
                 
-                panel = ClientGUIRepairFileSystemPanel.RepairFileSystemPanel( dlg, missing_subfolders )
+                panel = ClientGUIRepairFileSystemPanel.RepairFileSystemPanel( dlg, missing_subfolders_as_of_this_attempt )
                 
                 dlg.SetPanel( panel )
                 
                 if dlg.exec() == QW.QDialog.DialogCode.Accepted:
                     
+                    ( correct_rows, thumb_problems ) = panel.GetValue()
+                    
+                    try:
+                        
+                        CG.client_controller.WriteSynchronous( 'repair_client_files', correct_rows )
+                        
+                    except Exception as e:
+                        
+                        message = f'Hey, I am sorry, but I could not save your repaired rows. There may be additional problems with your database. If the issue is not obvious, I think it is time to kill this process and perhaps ask hydev for help. Full error:\n\n{e}'
+                        
+                        ClientGUIDialogsMessage.ShowCritical( None, 'problem saving good locations back', message )
+                        
+                    
                     self.client_files_manager = ClientFilesManager.ClientFilesManager( self )
                     
-                    missing_subfolders = self.client_files_manager.GetMissingSubfolders()
+                    missing_folders_now_we_triggered_repair = self.client_files_manager.GetMissingSubfolders()
                     
                 else:
                     
@@ -1209,7 +1222,7 @@ class Controller( HydrusController.HydrusController ):
                     
                 
             
-            return missing_subfolders
+            return missing_folders_now_we_triggered_repair
             
         
         self.client_files_manager = ClientFilesManager.ClientFilesManager( self )

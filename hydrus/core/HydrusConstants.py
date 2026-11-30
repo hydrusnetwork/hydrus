@@ -113,7 +113,7 @@ if USERPATH_DB_DIR == desired_userpath_db_dir:
     USERPATH_DB_DIR = None
     
 
-WE_SWITCHED_TO_USERPATH = False
+WE_SWITCHED_TO_USERPATH: bool = False
 
 #
 

@@ -6,9 +6,7 @@ from qtpy import QtWidgets as QW
 from hydrus.core import HydrusExceptions
 
 from hydrus.client import ClientConstants as CC
-from hydrus.client import ClientGlobals as CG
 from hydrus.client.files import ClientFilesPhysical
-from hydrus.client.gui import ClientGUIDialogsMessage
 from hydrus.client.gui import ClientGUIDialogsQuick
 from hydrus.client.gui import QtPorting as QP
 from hydrus.client.gui.lists import ClientGUIListConstants as CGLC
@@ -16,7 +14,7 @@ from hydrus.client.gui.lists import ClientGUIListCtrl
 from hydrus.client.gui.panels import ClientGUIScrolledPanels
 from hydrus.client.gui.widgets import ClientGUICommon
 
-class RepairFileSystemPanel( ClientGUIScrolledPanels.ManagePanel ):
+class RepairFileSystemPanel( ClientGUIScrolledPanels.EditPanel ):
     
     def __init__( self, parent, missing_subfolders: collections.abc.Collection[ ClientFilesPhysical.FilesStorageSubfolder ] ):
         
@@ -263,20 +261,11 @@ class RepairFileSystemPanel( ClientGUIScrolledPanels.ManagePanel ):
         self._GetValue()
         
     
-    def CommitChanges( self ):
+    def GetValue( self ):
         
         ( correct_rows, thumb_problems ) = self._GetValue()
         
-        try:
-            
-            CG.client_controller.WriteSynchronous( 'repair_client_files', correct_rows )
-            
-        except Exception as e:
-            
-            message = f'Hey, I am sorry, but I could not save your repaired rows. There may be additional problems with your database. Full error:\n\n{e}'
-            
-            ClientGUIDialogsMessage.ShowCritical( self, 'problem saving good locations back', message )
-            
+        return ( correct_rows, thumb_problems )
         
     
     def UserIsOKToOK( self ):
@@ -287,7 +276,7 @@ class RepairFileSystemPanel( ClientGUIScrolledPanels.ManagePanel ):
             
             message = 'Some or all of your incorrect paths have not been corrected, but they are all thumbnail paths.'
             message += '\n' * 2
-            message += 'Would you like instead to create new empty subdirectories at the previous (or corrected, if you have entered them) locations?'
+            message += 'Would you like to create new empty subdirectories at the previous (or corrected, if you have entered them) locations?'
             message += '\n' * 2
             message += 'You can run database->regenerate->thumbnails to fill them up again.'
             
