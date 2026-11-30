@@ -377,6 +377,14 @@ class ClientDBMasterServices( ClientDBModule.ClientDBModule ):
         return True
         
     
+    def SaveDirtyServices( self, dirty_services ):
+        
+        for service in dirty_services:
+            
+            self.UpdateService( service )
+            
+        
+    
     def UpdateService( self, service: ClientServices.Service ):
         
         ( service_key, service_type, name, dictionary ) = service.ToTuple()

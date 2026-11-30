@@ -587,7 +587,7 @@ class ClientDBMappingsCacheSpecificDisplay( ClientDBModule.ClientDBModule ):
             
         
     
-    def GetMissingServicePairs( self ):
+    def GetMissingServicePairs( self ) -> list[ tuple[ int, int ] ]:
         
         return self._missing_tag_service_pairs
         

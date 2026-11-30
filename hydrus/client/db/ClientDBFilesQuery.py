@@ -11,34 +11,33 @@ from hydrus.core import HydrusTags
 from hydrus.client import ClientConstants as CC
 from hydrus.client import ClientGlobals as CG
 from hydrus.client import ClientLocation
-from hydrus.client import ClientServices
 from hydrus.client import ClientThreading
 from hydrus.client.db import ClientDBDefinitionsCache
 from hydrus.client.db import ClientDBFilesDuplicatesStorage
 from hydrus.client.db import ClientDBFilesInbox
 from hydrus.client.db import ClientDBFilesMetadataBasic
+from hydrus.client.db import ClientDBFilesQueryRatings
+from hydrus.client.db import ClientDBFilesQueryTags
 from hydrus.client.db import ClientDBFilesStorage
 from hydrus.client.db import ClientDBFilesTimestamps
 from hydrus.client.db import ClientDBFilesViewingStats
 from hydrus.client.db import ClientDBMappingsCounts
-from hydrus.client.db import ClientDBMappingsStorage
 from hydrus.client.db import ClientDBMaster
 from hydrus.client.db import ClientDBModule
 from hydrus.client.db import ClientDBNotesMap
 from hydrus.client.db import ClientDBServices
 from hydrus.client.db import ClientDBSimilarFiles
 from hydrus.client.db import ClientDBTagSearch
-from hydrus.client.db import ClientDBTagSiblings
 from hydrus.client.db import ClientDBURLMap
 from hydrus.client.media import ClientMediaSort
 from hydrus.client.metadata import ClientTags
 from hydrus.client.search import ClientNumberTest
 from hydrus.client.search import ClientSearchFileSearchContext
 from hydrus.client.search import ClientSearchPredicate
-from hydrus.client.search import ClientSearchTagContext
 
 SHOWN_UNINITIALISED_SEARCH_ERROR = False
 
+# TODO: Make query_hash_ids into a QueryResult object and start doing query_result.intersect_or_init( ids ) and so on; this is ugly
 def intersection_update_qhi( query_hash_ids: set[ int ] | None, some_hash_ids: collections.abc.Collection[ int ], force_create_new_set = False ) -> set[ int ]:
     
     if query_hash_ids is None:
@@ -267,796 +266,6 @@ def GetFilesInfoPredicates( system_predicates: ClientSearchFileSearchContext.Fil
     return files_info_predicates
     
 
-class ClientDBFilesSearchTags( ClientDBModule.ClientDBModule ):
-    
-    def __init__(
-        self,
-        cursor: sqlite3.Cursor,
-        modules_services: ClientDBServices.ClientDBMasterServices,
-        modules_tags: ClientDBMaster.ClientDBMasterTags,
-        modules_tag_siblings: ClientDBTagSiblings.ClientDBTagSiblings,
-        modules_files_storage: ClientDBFilesStorage.ClientDBFilesStorage,
-        modules_mappings_counts: ClientDBMappingsCounts.ClientDBMappingsCounts,
-        modules_tag_search: ClientDBTagSearch.ClientDBTagSearch
-    ):
-        
-        self.modules_services = modules_services
-        self.modules_tags = modules_tags
-        self.modules_tag_siblings = modules_tag_siblings
-        self.modules_files_storage = modules_files_storage
-        self.modules_mappings_counts = modules_mappings_counts
-        self.modules_tag_search = modules_tag_search
-        
-        super().__init__( 'client file search using tags', cursor )
-        
-    
-    def GetHashIdsAndNonZeroTagCounts( self, tag_display_type: int, location_context: ClientLocation.LocationContext, tag_context: ClientSearchTagContext.TagContext, hash_ids, namespace_wildcard = '*', job_status = None ):
-        
-        if namespace_wildcard == '*':
-            
-            namespace_ids = []
-            
-        else:
-            
-            namespace_ids = self.modules_tag_search.GetNamespaceIdsFromWildcard( namespace_wildcard )
-            
-        
-        with self._MakeTemporaryIntegerTable( namespace_ids, 'namespace_id' ) as temp_namespace_ids_table_name:
-            
-            ( file_service_keys, file_location_is_cross_referenced ) = location_context.GetCoveringCurrentFileServiceKeys()
-            
-            mapping_and_tag_table_names = set()
-            
-            for file_service_key in file_service_keys:
-                
-                mapping_and_tag_table_names.update( self.modules_tag_search.GetMappingAndTagTables( tag_display_type, file_service_key, tag_context ) )
-                
-            
-            # reason why I (JOIN each table) rather than (join the UNION) is based on previous hell with having query planner figure out a "( a UNION b UNION c ) NATURAL JOIN stuff" situation
-            # although the following sometimes makes certifiable 2KB ( 6 UNION * 4-table ) queries, it actually works fast
-            
-            # OK, a new problem is mass UNION leads to terrible cancelability because the first row cannot be fetched until the first n - 1 union queries are done
-            # I tried some gubbins to try to do a pseudo table-union rather than query union and do 'get files->distinct tag count for this union of tables, and fetch hash_ids first on the union', but did not have luck
-            
-            # so NOW we are just going to do it in bits of files mate. this also reduces memory use from the distinct-making UNION with large numbers of hash_ids
-            
-            results = []
-            
-            BLOCK_SIZE = max( 64, int( len( hash_ids ) ** 0.5 ) ) # go for square root for now
-            
-            cancelled_hook = None
-            
-            if job_status is not None:
-                
-                cancelled_hook = job_status.IsCancelled
-                
-            
-            for group_of_hash_ids in HydrusLists.SplitIteratorIntoChunks( hash_ids, BLOCK_SIZE ):
-                
-                with self._MakeTemporaryIntegerTable( group_of_hash_ids, 'hash_id' ) as hash_ids_table_name:
-                    
-                    if namespace_wildcard == '*':
-                        
-                        # temp hashes to mappings
-                        select_statements = [ 'SELECT hash_id, tag_id FROM {} CROSS JOIN {} USING ( hash_id )'.format( hash_ids_table_name, mappings_table_name ) for ( mappings_table_name, tags_table_name ) in mapping_and_tag_table_names ]
-                        
-                    else:
-                        
-                        # temp hashes to mappings to tags to namespaces
-                        select_statements = [ 'SELECT hash_id, tag_id FROM {} CROSS JOIN {} USING ( hash_id ) CROSS JOIN {} USING ( tag_id ) CROSS JOIN {} USING ( namespace_id )'.format( hash_ids_table_name, mappings_table_name, tags_table_name, temp_namespace_ids_table_name ) for ( mappings_table_name, tags_table_name ) in mapping_and_tag_table_names ]
-                        
-                    
-                    unions = '( {} )'.format( ' UNION '.join( select_statements ) )
-                    
-                    query = 'SELECT hash_id, COUNT( tag_id ) FROM {} GROUP BY hash_id;'.format( unions )
-                    
-                    loop_of_results = self._ExecuteCancellable( query, (), cancelled_hook )
-                    
-                    if job_status is not None and job_status.IsCancelled():
-                        
-                        return results
-                        
-                    
-                    results.extend( loop_of_results )
-                    
-                
-            
-            return results
-            
-        
-    
-    def GetHashIdsFromNamespaceIdsSubtagIds( self, tag_display_type: int, file_service_key, tag_context: ClientSearchTagContext.TagContext, namespace_ids, subtag_ids, hash_ids = None, hash_ids_table_name = None, job_status = None ):
-        
-        file_service_id = self.modules_services.GetServiceId( file_service_key )
-        tag_service_id = self.modules_services.GetServiceId( tag_context.service_key )
-        
-        tag_ids = self.modules_tag_search.GetTagIdsFromNamespaceIdsSubtagIds( file_service_id, tag_service_id, namespace_ids, subtag_ids, job_status = job_status )
-        
-        return self.GetHashIdsFromTagIds( tag_display_type, file_service_key, tag_context, tag_ids, hash_ids = hash_ids, hash_ids_table_name = hash_ids_table_name, job_status = job_status )
-        
-    
-    def GetHashIdsFromNamespaceIdsSubtagIdsTables( self, tag_display_type: int, file_service_key, tag_context: ClientSearchTagContext.TagContext, namespace_ids_table_name, subtag_ids_table_name, hash_ids = None, hash_ids_table_name = None, job_status = None ):
-        
-        file_service_id = self.modules_services.GetServiceId( file_service_key )
-        tag_service_id = self.modules_services.GetServiceId( tag_context.service_key )
-        
-        tag_ids = self.modules_tag_search.GetTagIdsFromNamespaceIdsSubtagIdsTables( file_service_id, tag_service_id, namespace_ids_table_name, subtag_ids_table_name, job_status = job_status )
-        
-        return self.GetHashIdsFromTagIds( tag_display_type, file_service_key, tag_context, tag_ids, hash_ids = hash_ids, hash_ids_table_name = hash_ids_table_name, job_status = job_status )
-        
-    
-    def GetHashIdsFromSubtagIds( self, tag_display_type: int, file_service_key, tag_context: ClientSearchTagContext.TagContext, subtag_ids, hash_ids = None, hash_ids_table_name = None, job_status = None ):
-        
-        file_service_id = self.modules_services.GetServiceId( file_service_key )
-        tag_service_id = self.modules_services.GetServiceId( tag_context.service_key )
-        
-        tag_ids = self.modules_tag_search.GetTagIdsFromSubtagIds( file_service_id, tag_service_id, subtag_ids, job_status = job_status )
-        
-        return self.GetHashIdsFromTagIds( tag_display_type, file_service_key, tag_context, tag_ids, hash_ids = hash_ids, hash_ids_table_name = hash_ids_table_name, job_status = job_status )
-        
-    
-    def GetHashIdsFromSubtagIdsTable( self, tag_display_type: int, file_service_key, tag_context: ClientSearchTagContext.TagContext, subtag_ids_table_name, hash_ids = None, hash_ids_table_name = None, job_status = None ):
-        
-        file_service_id = self.modules_services.GetServiceId( file_service_key )
-        tag_service_id = self.modules_services.GetServiceId( tag_context.service_key )
-        
-        tag_ids = self.modules_tag_search.GetTagIdsFromSubtagIdsTable( file_service_id, tag_service_id, subtag_ids_table_name, job_status = job_status )
-        
-        return self.GetHashIdsFromTagIds( tag_display_type, file_service_key, tag_context, tag_ids, hash_ids = hash_ids, hash_ids_table_name = hash_ids_table_name, job_status = job_status )
-        
-    
-    def GetHashIdsFromTag( self, tag_display_type: int, location_context: ClientLocation.LocationContext, tag_context: ClientSearchTagContext.TagContext, tag, hash_ids = None, hash_ids_table_name = None, job_status = None ):
-        
-        ( file_service_keys, file_location_is_cross_referenced ) = location_context.GetCoveringCurrentFileServiceKeys()
-        
-        if not file_location_is_cross_referenced and hash_ids_table_name is not None:
-            
-            file_location_is_cross_referenced = True
-            
-        
-        if not self.modules_tags.TagExists( tag ):
-            
-            return set()
-            
-        
-        results = set()
-        
-        if tag_context.service_key == CC.COMBINED_TAG_SERVICE_KEY:
-            
-            search_tag_service_ids = self.modules_services.GetServiceIds( HC.REAL_TAG_SERVICES )
-            
-        else:
-            
-            search_tag_service_ids = ( self.modules_services.GetServiceId( tag_context.service_key ), )
-            
-        
-        service_ids_to_service_keys = self.modules_services.GetServiceIdsToServiceKeys()
-        
-        ( namespace, subtag ) = HydrusTags.SplitTag( tag )
-        
-        tag_id = self.modules_tags.GetTagId( tag )
-        
-        for search_tag_service_id in search_tag_service_ids:
-            
-            search_tag_service_key = service_ids_to_service_keys[ search_tag_service_id ]
-            
-            search_tag_context = ClientSearchTagContext.TagContext( service_key = search_tag_service_key, include_current_tags = tag_context.include_current_tags, include_pending_tags = tag_context.include_pending_tags, display_service_key = search_tag_service_key )
-            
-            ideal_tag_id = self.modules_tag_siblings.GetIdealTagId( tag_display_type, search_tag_service_id, tag_id )
-            
-            for file_service_key in file_service_keys:
-                
-                # just as a legacy note, this is where we used to do the "'dave' gets 'character:dave'" code. now, that stuff works through wildcards if user explicitly enters '*:dave'
-                
-                tag_ids = ( ideal_tag_id, )
-                
-                some_results = self.GetHashIdsFromTagIds( tag_display_type, file_service_key, search_tag_context, tag_ids, hash_ids = hash_ids, hash_ids_table_name = hash_ids_table_name, job_status = job_status )
-                
-                if len( results ) == 0:
-                    
-                    results = some_results
-                    
-                else:
-                    
-                    results.update( some_results )
-                    
-                
-            
-        
-        if not file_location_is_cross_referenced:
-            
-            results = self.modules_files_storage.FilterHashIds( location_context, results )
-            
-        
-        return results
-        
-    
-    def GetHashIdsFromTagAdvanced( self, tag: str, tag_display_type: int, statuses: collections.abc.Collection[ int ], tag_service_keys: collections.abc.Collection[ bytes ], location_context: ClientLocation.LocationContext, hash_ids = None, hash_ids_table_name = None, job_status = None ):
-        
-        # This search routine and its predicate caller were brought to you by: cheap booze and hololive 6th fes. ~Color Rise Harmony~ STAGE 3
-        
-        # TODO: This code is actually not bad compared to the other search gubbins in this module
-        # We could integrate the other features of the other methods and crunch it all into one advanced search routine that we optimise on its own rather than having similar search code in ten different places
-        # and/or split the clever stuff in here that does the mappings_table storage->display wangle etc... into a new method that other guys call with current/pending
-        
-        cancelled_hook = None
-        
-        if job_status is not None:
-            
-            cancelled_hook = job_status.IsCancelled
-            
-        
-        ( file_service_keys, file_location_is_cross_referenced ) = location_context.GetCoveringCurrentFileServiceKeys()
-        
-        if not file_location_is_cross_referenced and hash_ids_table_name is not None:
-            
-            file_location_is_cross_referenced = True
-            
-        
-        file_service_ids = [ self.modules_services.GetServiceId( file_service_key ) for file_service_key in file_service_keys ]
-        tag_service_ids = [ self.modules_services.GetServiceId( tag_service_key ) for tag_service_key in tag_service_keys ]
-        
-        result_hash_ids = set()
-        
-        tag_id = self.modules_tags.GetTagId( tag )
-        
-        for file_service_id in file_service_ids:
-            
-            for tag_service_id in tag_service_ids:
-                
-                ( current_mappings_table_name, deleted_mappings_table_name, pending_mappings_table_name, petitioned_mappings_table_name ) = ClientDBMappingsStorage.GenerateMappingsTableNames( tag_service_id )
-                
-                if file_service_id == self.modules_services.combined_file_service_id:
-                    
-                    statuses_to_table_names = {
-                        HC.CONTENT_STATUS_CURRENT : ( current_mappings_table_name, ClientTags.TAG_DISPLAY_STORAGE ),
-                        HC.CONTENT_STATUS_DELETED : ( deleted_mappings_table_name, ClientTags.TAG_DISPLAY_STORAGE ),
-                        HC.CONTENT_STATUS_PENDING : ( pending_mappings_table_name, ClientTags.TAG_DISPLAY_STORAGE ),
-                        HC.CONTENT_STATUS_PETITIONED : ( petitioned_mappings_table_name, ClientTags.TAG_DISPLAY_STORAGE )
-                    }
-                    
-                else:
-                    
-                    ( cache_current_mappings_table_name, cache_deleted_mappings_table_name, cache_pending_mappings_table_name ) = ClientDBMappingsStorage.GenerateSpecificMappingsCacheTableNames( file_service_id, tag_service_id )
-                    
-                    if tag_display_type == ClientTags.TAG_DISPLAY_STORAGE:
-                        
-                        statuses_to_table_names = {
-                            HC.CONTENT_STATUS_CURRENT : ( cache_current_mappings_table_name, ClientTags.TAG_DISPLAY_STORAGE ),
-                            HC.CONTENT_STATUS_DELETED : ( cache_deleted_mappings_table_name, ClientTags.TAG_DISPLAY_STORAGE ),
-                            HC.CONTENT_STATUS_PENDING : ( cache_pending_mappings_table_name, ClientTags.TAG_DISPLAY_STORAGE ),
-                            HC.CONTENT_STATUS_PETITIONED : ( petitioned_mappings_table_name, ClientTags.TAG_DISPLAY_STORAGE )
-                        }
-                        
-                    elif tag_display_type == ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL:
-                        
-                        ( cache_current_display_mappings_table_name, cache_pending_display_mappings_table_name ) = ClientDBMappingsStorage.GenerateSpecificDisplayMappingsCacheTableNames( file_service_id, tag_service_id )
-                        
-                        statuses_to_table_names = {
-                            HC.CONTENT_STATUS_CURRENT : ( cache_current_display_mappings_table_name, ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL ),
-                            HC.CONTENT_STATUS_DELETED : ( cache_pending_display_mappings_table_name, ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL ),
-                            HC.CONTENT_STATUS_PENDING : ( cache_pending_mappings_table_name, ClientTags.TAG_DISPLAY_STORAGE ),
-                            HC.CONTENT_STATUS_PETITIONED : ( petitioned_mappings_table_name, ClientTags.TAG_DISPLAY_STORAGE )
-                        }
-                        
-                    else:
-                        
-                        statuses_to_table_names = {}
-                        
-                    
-                
-                for status in statuses:
-                    
-                    if status not in statuses_to_table_names:
-                        
-                        continue
-                        
-                    
-                    ( mappings_table_name, table_tag_display_type ) = statuses_to_table_names[ status ]
-                    
-                    if tag_display_type == ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL:
-                        
-                        ideal_tag_id = self.modules_tag_siblings.GetIdealTagId( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_id )
-                        
-                        if table_tag_display_type == ClientTags.TAG_DISPLAY_STORAGE:
-                            
-                            search_tag_ids = self.modules_tag_siblings.GetChainMembersFromIdeal( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, ideal_tag_id )
-                            
-                        else:
-                            
-                            search_tag_ids = ( ideal_tag_id, )
-                            
-                        
-                    else:
-                        
-                        search_tag_ids = ( tag_id, )
-                        
-                    
-                    if len( search_tag_ids ) == 1:
-                        
-                        ( search_tag_id, ) = search_tag_ids
-                        
-                        if hash_ids is not None and hash_ids_table_name is not None:
-                            
-                            # temp hashes to mappings
-                            query = f'SELECT hash_id FROM {hash_ids_table_name} CROSS JOIN {mappings_table_name} USING ( hash_id ) WHERE tag_id = ?'
-                            
-                        else:
-                            
-                            query = f'SELECT hash_id FROM {mappings_table_name} WHERE tag_id = ?;'
-                            
-                        
-                        result_hash_ids.update( self._STI( self._ExecuteCancellable( query, ( search_tag_id, ), cancelled_hook ) ) )
-                        
-                    else:
-                        
-                        with self._MakeTemporaryIntegerTable( search_tag_ids, 'tag_id' ) as temp_tag_ids_table_name:
-                            
-                            if hash_ids is not None and hash_ids_table_name is not None:
-                                
-                                # temp hashes to mappings to temp tags
-                                # old method, does not do EXISTS efficiently, it makes a list instead and checks that
-                                # queries = [ 'SELECT hash_id FROM {} WHERE EXISTS ( SELECT 1 FROM {} CROSS JOIN {} USING ( tag_id ) WHERE {}.hash_id = {}.hash_id );'.format( hash_ids_table_name, table_name, temp_tag_ids_table_name, table_name, hash_ids_table_name ) for table_name in table_names ]
-                                # new method, this seems to actually do the correlated scalar subquery, although it does seem to be sqlite voodoo
-                                query = f'SELECT hash_id FROM {hash_ids_table_name} WHERE EXISTS ( SELECT 1 FROM {mappings_table_name} WHERE {mappings_table_name}.hash_id = {hash_ids_table_name}.hash_id AND EXISTS ( SELECT 1 FROM {temp_tag_ids_table_name} WHERE {mappings_table_name}.tag_id = {temp_tag_ids_table_name}.tag_id ) );'
-                                
-                            else:
-                                
-                                # temp tags to mappings
-                                query = f'SELECT hash_id FROM {temp_tag_ids_table_name} CROSS JOIN {mappings_table_name} USING ( tag_id );'
-                                
-                            
-                            result_hash_ids.update( self._STI( self._ExecuteCancellable( query, (), cancelled_hook ) ) )
-                            
-                        
-                    
-                
-            
-        
-        if not file_location_is_cross_referenced:
-            
-            result_hash_ids = self.modules_files_storage.FilterHashIds( location_context, result_hash_ids )
-            
-        
-        return result_hash_ids
-        
-    
-    def GetHashIdsFromTagIds( self, tag_display_type: int, file_service_key: bytes, tag_context: ClientSearchTagContext.TagContext, tag_ids: collections.abc.Collection[ int ], hash_ids = None, hash_ids_table_name = None, job_status = None ):
-        
-        do_hash_table_join = False
-        
-        if hash_ids_table_name is not None and hash_ids is not None:
-            
-            tag_service_id = self.modules_services.GetServiceId( tag_context.service_key )
-            file_service_id = self.modules_services.GetServiceId( file_service_key )
-            
-            estimated_count = self.modules_mappings_counts.GetAutocompleteCountEstimate( tag_display_type, tag_service_id, file_service_id, tag_ids, tag_context.include_current_tags, tag_context.include_pending_tags )
-            
-            if ClientDBMappingsStorage.DoingAFileJoinTagSearchIsFaster( len( hash_ids ), estimated_count ):
-                
-                do_hash_table_join = True
-                
-            
-        
-        result_hash_ids = set()
-        
-        table_names = self.modules_tag_search.GetMappingTables( tag_display_type, file_service_key, tag_context )
-        
-        cancelled_hook = None
-        
-        if job_status is not None:
-            
-            cancelled_hook = job_status.IsCancelled
-            
-        
-        if len( tag_ids ) == 1:
-            
-            ( tag_id, ) = tag_ids
-            
-            if do_hash_table_join:
-                
-                # temp hashes to mappings
-                queries = [ 'SELECT hash_id FROM {} CROSS JOIN {} USING ( hash_id ) WHERE tag_id = ?'.format( hash_ids_table_name, table_name ) for table_name in table_names ]
-                
-            else:
-                
-                queries = [ 'SELECT hash_id FROM {} WHERE tag_id = ?;'.format( table_name ) for table_name in table_names ]
-                
-            
-            for query in queries:
-                
-                result_hash_ids.update( self._STI( self._ExecuteCancellable( query, ( tag_id, ), cancelled_hook ) ) )
-                
-            
-        else:
-            
-            with self._MakeTemporaryIntegerTable( tag_ids, 'tag_id' ) as temp_tag_ids_table_name:
-                
-                if do_hash_table_join:
-                    
-                    # temp hashes to mappings to temp tags
-                    # old method, does not do EXISTS efficiently, it makes a list instead and checks that
-                    # queries = [ 'SELECT hash_id FROM {} WHERE EXISTS ( SELECT 1 FROM {} CROSS JOIN {} USING ( tag_id ) WHERE {}.hash_id = {}.hash_id );'.format( hash_ids_table_name, table_name, temp_tag_ids_table_name, table_name, hash_ids_table_name ) for table_name in table_names ]
-                    # new method, this seems to actually do the correlated scalar subquery, although it does seem to be sqlite voodoo
-                    queries = [ 'SELECT hash_id FROM {} WHERE EXISTS ( SELECT 1 FROM {} WHERE {}.hash_id = {}.hash_id AND EXISTS ( SELECT 1 FROM {} WHERE {}.tag_id = {}.tag_id ) );'.format( hash_ids_table_name, table_name, table_name, hash_ids_table_name, temp_tag_ids_table_name, table_name, temp_tag_ids_table_name ) for table_name in table_names ]
-                    
-                else:
-                    
-                    # temp tags to mappings
-                    queries = [ 'SELECT hash_id FROM {} CROSS JOIN {} USING ( tag_id );'.format( temp_tag_ids_table_name, table_name ) for table_name in table_names ]
-                    
-                
-                for query in queries:
-                    
-                    result_hash_ids.update( self._STI( self._ExecuteCancellable( query, (), cancelled_hook ) ) )
-                    
-                
-            
-        
-        return result_hash_ids
-        
-    
-    def GetHashIdsFromTagIdsTables( self, tag_display_type: int, file_service_key: bytes, tag_context: ClientSearchTagContext.TagContext, tag_ids: collections.abc.Collection[ int ], hash_ids = None, hash_ids_table_name = None, job_status = None ):
-        
-        do_hash_table_join = False
-        
-        if hash_ids_table_name is not None and hash_ids is not None:
-            
-            tag_service_id = self.modules_services.GetServiceId( tag_context.service_key )
-            file_service_id = self.modules_services.GetServiceId( file_service_key )
-            
-            estimated_count = self.modules_mappings_counts.GetAutocompleteCountEstimate( tag_display_type, tag_service_id, file_service_id, tag_ids, tag_context.include_current_tags, tag_context.include_pending_tags )
-            
-            if ClientDBMappingsStorage.DoingAFileJoinTagSearchIsFaster( len( hash_ids ), estimated_count ):
-                
-                do_hash_table_join = True
-                
-            
-        
-        result_hash_ids = set()
-        
-        table_names = self.modules_tag_search.GetMappingTables( tag_display_type, file_service_key, tag_context )
-        
-        cancelled_hook = None
-        
-        if job_status is not None:
-            
-            cancelled_hook = job_status.IsCancelled
-            
-        
-        if len( tag_ids ) == 1:
-            
-            ( tag_id, ) = tag_ids
-            
-            if do_hash_table_join:
-                
-                # temp hashes to mappings
-                queries = [ 'SELECT hash_id FROM {} CROSS JOIN {} USING ( hash_id ) WHERE tag_id = ?'.format( hash_ids_table_name, table_name ) for table_name in table_names ]
-                
-            else:
-                
-                queries = [ 'SELECT hash_id FROM {} WHERE tag_id = ?;'.format( table_name ) for table_name in table_names ]
-                
-            
-            for query in queries:
-                
-                result_hash_ids.update( self._STI( self._ExecuteCancellable( query, ( tag_id, ), cancelled_hook ) ) )
-                
-            
-        else:
-            
-            with self._MakeTemporaryIntegerTable( tag_ids, 'tag_id' ) as temp_tag_ids_table_name:
-                
-                if do_hash_table_join:
-                    
-                    # temp hashes to mappings to temp tags
-                    # old method, does not do EXISTS efficiently, it makes a list instead and checks that
-                    # queries = [ 'SELECT hash_id FROM {} WHERE EXISTS ( SELECT 1 FROM {} CROSS JOIN {} USING ( tag_id ) WHERE {}.hash_id = {}.hash_id );'.format( hash_ids_table_name, table_name, temp_tag_ids_table_name, table_name, hash_ids_table_name ) for table_name in table_names ]
-                    # new method, this seems to actually do the correlated scalar subquery, although it does seem to be sqlite voodoo
-                    queries = [ 'SELECT hash_id FROM {} WHERE EXISTS ( SELECT 1 FROM {} WHERE {}.hash_id = {}.hash_id AND EXISTS ( SELECT 1 FROM {} WHERE {}.tag_id = {}.tag_id ) );'.format( hash_ids_table_name, table_name, table_name, hash_ids_table_name, temp_tag_ids_table_name, table_name, temp_tag_ids_table_name ) for table_name in table_names ]
-                    
-                else:
-                    
-                    # temp tags to mappings
-                    queries = [ 'SELECT hash_id FROM {} CROSS JOIN {} USING ( tag_id );'.format( temp_tag_ids_table_name, table_name ) for table_name in table_names ]
-                    
-                
-                for query in queries:
-                    
-                    result_hash_ids.update( self._STI( self._ExecuteCancellable( query, (), cancelled_hook ) ) )
-                    
-                
-            
-        
-        return result_hash_ids
-        
-    
-    def GetHashIdsFromWildcardComplexLocation( self, tag_display_type: int, location_context: ClientLocation.LocationContext, tag_context: ClientSearchTagContext.TagContext, wildcard, hash_ids = None, hash_ids_table_name = None, job_status = None ):
-        
-        ( namespace_wildcard, subtag_wildcard ) = HydrusTags.SplitTag( wildcard )
-        
-        if subtag_wildcard == '*':
-            
-            return self.GetHashIdsThatHaveTagsComplexLocation( tag_display_type, location_context, tag_context, namespace_wildcard = namespace_wildcard, hash_ids_table_name = hash_ids_table_name, job_status = job_status )
-            
-        
-        results = set()
-        
-        ( file_service_keys, file_location_is_cross_referenced ) = location_context.GetCoveringCurrentFileServiceKeys()
-        
-        if not file_location_is_cross_referenced and hash_ids_table_name is not None:
-            
-            file_location_is_cross_referenced = True
-            
-        
-        if namespace_wildcard == '*':
-            
-            possible_namespace_ids = []
-            
-        else:
-            
-            possible_namespace_ids = self.modules_tag_search.GetNamespaceIdsFromWildcard( namespace_wildcard )
-            
-            if len( possible_namespace_ids ) == 0:
-                
-                return set()
-                
-            
-        
-        with self._MakeTemporaryIntegerTable( possible_namespace_ids, 'namespace_id' ) as temp_namespace_ids_table_name:
-            
-            if namespace_wildcard == '*':
-                
-                namespace_ids_table_name = None
-                
-            else:
-                
-                namespace_ids_table_name = temp_namespace_ids_table_name
-                
-            
-            for file_service_key in file_service_keys:
-                
-                some_results = self.GetHashIdsFromWildcardSimpleLocation( tag_display_type, file_service_key, tag_context, subtag_wildcard, namespace_ids_table_name = namespace_ids_table_name, hash_ids = hash_ids, hash_ids_table_name = hash_ids_table_name, job_status = job_status )
-                
-                if len( results ) == 0:
-                    
-                    results = some_results
-                    
-                else:
-                    
-                    results.update( some_results )
-                    
-                
-            
-        
-        if not file_location_is_cross_referenced:
-            
-            results = self.modules_files_storage.FilterHashIds( location_context, results )
-            
-        
-        return results
-        
-    
-    def GetHashIdsFromWildcardSimpleLocation( self, tag_display_type: int, file_service_key: bytes, tag_context: ClientSearchTagContext.TagContext, subtag_wildcard, namespace_ids_table_name = None, hash_ids = None, hash_ids_table_name = None, job_status = None ):
-        
-        with self._MakeTemporaryIntegerTable( [], 'subtag_id' ) as temp_subtag_ids_table_name:
-            
-            file_service_id = self.modules_services.GetServiceId( file_service_key )
-            tag_service_id = self.modules_services.GetServiceId( tag_context.service_key )
-            
-            self.modules_tag_search.GetSubtagIdsFromWildcardIntoTable( file_service_id, tag_service_id, subtag_wildcard, temp_subtag_ids_table_name, job_status = job_status )
-            
-            if namespace_ids_table_name is None:
-                
-                return self.GetHashIdsFromSubtagIdsTable( tag_display_type, file_service_key, tag_context, temp_subtag_ids_table_name, hash_ids = hash_ids, hash_ids_table_name = hash_ids_table_name, job_status = job_status )
-                
-            else:
-                
-                return self.GetHashIdsFromNamespaceIdsSubtagIdsTables( tag_display_type, file_service_key, tag_context, namespace_ids_table_name, temp_subtag_ids_table_name, hash_ids = hash_ids, hash_ids_table_name = hash_ids_table_name, job_status = job_status )
-                
-            
-        
-    
-    def GetHashIdsThatHaveTagAsNumComplexLocation( self, tag_display_type: int, location_context: ClientLocation.LocationContext, tag_context: ClientSearchTagContext.TagContext, namespace_wildcard, num, operator, hash_ids = None, hash_ids_table_name = None, job_status = None ):
-        
-        if location_context.IsEmpty():
-            
-            return set()
-            
-        
-        ( file_service_keys, file_location_is_cross_referenced ) = location_context.GetCoveringCurrentFileServiceKeys()
-        
-        if not file_location_is_cross_referenced and hash_ids_table_name is not None:
-            
-            file_location_is_cross_referenced = True
-            
-        
-        results = set()
-        
-        for file_service_key in file_service_keys:
-            
-            some_results = self.GetHashIdsThatHaveTagAsNumSimpleLocation( tag_display_type, file_service_key, tag_context, namespace_wildcard, num, operator, hash_ids = hash_ids, hash_ids_table_name = hash_ids_table_name, job_status = job_status )
-            
-            if len( results ) == 0:
-                
-                results = some_results
-                
-            else:
-                
-                results.update( some_results )
-                
-            
-        
-        if not file_location_is_cross_referenced:
-            
-            results = self.modules_files_storage.FilterHashIds( location_context, results )
-            
-        
-        return results
-        
-    
-    def GetHashIdsThatHaveTagAsNumSimpleLocation( self, tag_display_type: int, file_service_key: bytes, tag_context: ClientSearchTagContext.TagContext, namespace_wildcard, num, operator, hash_ids = None, hash_ids_table_name = None, job_status = None ):
-        
-        file_service_id = self.modules_services.GetServiceId( file_service_key )
-        tag_service_id = self.modules_services.GetServiceId( tag_context.service_key )
-        
-        if tag_service_id == self.modules_services.combined_tag_service_id:
-            
-            search_tag_service_ids = self.modules_services.GetServiceIds( HC.REAL_TAG_SERVICES )
-            
-        else:
-            
-            search_tag_service_ids = ( tag_service_id, )
-            
-        
-        possible_subtag_ids = set()
-        
-        for search_tag_service_id in search_tag_service_ids:
-            
-            some_possible_subtag_ids = self.modules_tag_search.GetTagAsNumSubtagIds( file_service_id, search_tag_service_id, operator, num )
-            
-            possible_subtag_ids.update( some_possible_subtag_ids )
-            
-        
-        if namespace_wildcard == '*':
-            
-            return self.GetHashIdsFromSubtagIds( tag_display_type, file_service_key, tag_context, possible_subtag_ids, hash_ids = hash_ids, hash_ids_table_name = hash_ids_table_name, job_status = job_status )
-            
-        else:
-            
-            possible_namespace_ids = self.modules_tag_search.GetNamespaceIdsFromWildcard( namespace_wildcard )
-            
-            return self.GetHashIdsFromNamespaceIdsSubtagIds( tag_display_type, file_service_key, tag_context, possible_namespace_ids, possible_subtag_ids, hash_ids = hash_ids, hash_ids_table_name = hash_ids_table_name, job_status = job_status )
-            
-        
-    
-    def GetHashIdsThatHaveTagsComplexLocation( self, tag_display_type: int, location_context: ClientLocation.LocationContext, tag_context: ClientSearchTagContext.TagContext, namespace_wildcard = '*', hash_ids_table_name = None, job_status = None ):
-        
-        if location_context.IsEmpty():
-            
-            return set()
-            
-        
-        if namespace_wildcard == '*':
-            
-            possible_namespace_ids = []
-            
-        else:
-            
-            possible_namespace_ids = self.modules_tag_search.GetNamespaceIdsFromWildcard( namespace_wildcard )
-            
-            if len( possible_namespace_ids ) == 0:
-                
-                return set()
-                
-            
-        
-        results = set()
-        
-        with self._MakeTemporaryIntegerTable( possible_namespace_ids, 'namespace_id' ) as temp_namespace_ids_table_name:
-            
-            if namespace_wildcard == '*':
-                
-                namespace_ids_table_name = None
-                
-            else:
-                
-                namespace_ids_table_name = temp_namespace_ids_table_name
-                
-            
-            ( file_service_keys, file_location_is_cross_referenced ) = location_context.GetCoveringCurrentFileServiceKeys()
-            
-            if not file_location_is_cross_referenced and hash_ids_table_name is not None:
-                
-                file_location_is_cross_referenced = True
-                
-            
-            for file_service_key in file_service_keys:
-                
-                some_results = self.GetHashIdsThatHaveTagsSimpleLocation( tag_display_type, file_service_key, tag_context, namespace_ids_table_name = namespace_ids_table_name, hash_ids_table_name = hash_ids_table_name, job_status = job_status )
-                
-                if len( results ) == 0:
-                    
-                    results = some_results
-                    
-                else:
-                    
-                    results.update( some_results )
-                    
-                
-            
-        
-        if not file_location_is_cross_referenced:
-            
-            results = self.modules_files_storage.FilterHashIds( location_context, results )
-            
-        
-        return results
-        
-    
-    def GetHashIdsThatHaveTagsSimpleLocation( self, tag_display_type: int, file_service_key: bytes, tag_context: ClientSearchTagContext.TagContext, namespace_ids_table_name = None, hash_ids_table_name = None, job_status = None ):
-        
-        mapping_and_tag_table_names = self.modules_tag_search.GetMappingAndTagTables( tag_display_type, file_service_key, tag_context )
-        
-        if hash_ids_table_name is None:
-            
-            if namespace_ids_table_name is None:
-                
-                # hellmode
-                queries = [ 'SELECT DISTINCT hash_id FROM {};'.format( mappings_table_name ) for ( mappings_table_name, tags_table_name ) in mapping_and_tag_table_names ]
-                
-            else:
-                
-                # temp namespaces to tags to mappings
-                queries = [ 'SELECT DISTINCT hash_id FROM {} CROSS JOIN {} USING ( namespace_id ) CROSS JOIN {} USING ( tag_id );'.format( namespace_ids_table_name, tags_table_name, mappings_table_name ) for ( mappings_table_name, tags_table_name ) in mapping_and_tag_table_names ]
-                
-            
-        else:
-            
-            if namespace_ids_table_name is None:
-                
-                queries = [ 'SELECT hash_id FROM {} WHERE EXISTS ( SELECT 1 FROM {} WHERE {}.hash_id = {}.hash_id );'.format( hash_ids_table_name, mappings_table_name, mappings_table_name, hash_ids_table_name ) for ( mappings_table_name, tags_table_name ) in mapping_and_tag_table_names ]
-                
-            else:
-                
-                # temp hashes to mappings to tags to temp namespaces
-                # this was originally a 'WHERE EXISTS' thing, but doing that on a three way cross join is too complex for that to work well
-                # let's hope DISTINCT can save time too
-                queries = [ 'SELECT DISTINCT hash_id FROM {} CROSS JOIN {} USING ( hash_id ) CROSS JOIN {} USING ( tag_id ) CROSS JOIN {} USING ( namespace_id );'.format( hash_ids_table_name, mappings_table_name, tags_table_name, namespace_ids_table_name ) for ( mappings_table_name, tags_table_name ) in mapping_and_tag_table_names ]
-                
-            
-        
-        cancelled_hook = None
-        
-        if job_status is not None:
-            
-            cancelled_hook = job_status.IsCancelled
-            
-        
-        nonzero_tag_hash_ids = set()
-        
-        for query in queries:
-            
-            nonzero_tag_hash_ids.update( self._STI( self._ExecuteCancellable( query, (), cancelled_hook ) ) )
-            
-            if job_status is not None and job_status.IsCancelled():
-                
-                return set()
-                
-            
-        
-        return nonzero_tag_hash_ids
-        
-    
-    def GetTablesAndColumnsThatUseDefinitions( self, content_type: int ) -> list[ tuple[ str, str ] ]:
-        
-        tables_and_columns = []
-        
-        return tables_and_columns
-        
-    
-
-
 class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
     
     def __init__(
@@ -1077,7 +286,8 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
         modules_tag_search: ClientDBTagSearch.ClientDBTagSearch,
         modules_similar_files: ClientDBSimilarFiles.ClientDBSimilarFiles,
         modules_files_duplicates_storage: ClientDBFilesDuplicatesStorage.ClientDBFilesDuplicatesStorage,
-        modules_files_search_tags: ClientDBFilesSearchTags
+        modules_files_query_tags: ClientDBFilesQueryTags.ClientDBFilesQueryTags,
+        modules_files_query_ratings: ClientDBFilesQueryRatings.ClientDBFilesQueryRatings,
     ):
         
         # this is obviously a monster, so the solution is going to be to merge the sub-modules into 'search' modules like the 'tags' one above. this guy doesn't have to do search, it can farm that work out
@@ -1097,7 +307,8 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
         self.modules_tag_search = modules_tag_search
         self.modules_similar_files = modules_similar_files
         self.modules_files_duplicates_storage = modules_files_duplicates_storage
-        self.modules_files_search_tags = modules_files_search_tags
+        self.modules_files_query_tags = modules_files_query_tags
+        self.modules_files_query_ratings = modules_files_query_ratings
         
         super().__init__( 'client file query', cursor )
         
@@ -1137,11 +348,11 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
 
         query_hash_ids = self._DoTimestampPreds( file_search_context, query_hash_ids, search_state, job_status = job_status )
         
-        query_hash_ids = self._DoSimpleRatingPreds( file_search_context, query_hash_ids, job_status = job_status )
+        query_hash_ids = self.modules_files_query_ratings.GetHashIdsFromSimpleRatingPredicates( file_search_context, query_hash_ids, job_status = job_status )
         
         for predicate in system_predicates.GetAdvancedRatingsPredicates():
             
-            query_hash_ids = self._DoAdvancedRatingPredicateInclusiveOnly( predicate, query_hash_ids, job_status = job_status )
+            query_hash_ids = self.modules_files_query_ratings.GetHashIdsFromAdvancedRatingPredicateInclusiveOnly( predicate, query_hash_ids, job_status = job_status )
             
         
         #
@@ -1332,17 +543,17 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
                 
                 if query_hash_ids is None:
                     
-                    tag_query_hash_ids = self.modules_files_search_tags.GetHashIdsFromTag( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, tag, job_status = job_status )
+                    tag_query_hash_ids = self.modules_files_query_tags.GetHashIdsFromTag( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, tag, job_status = job_status )
                     
                 elif is_inbox and len( query_hash_ids ) == len( self.modules_files_inbox.inbox_hash_ids ):
                     
-                    tag_query_hash_ids = self.modules_files_search_tags.GetHashIdsFromTag( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, tag, hash_ids = self.modules_files_inbox.inbox_hash_ids, hash_ids_table_name = 'file_inbox', job_status = job_status )
+                    tag_query_hash_ids = self.modules_files_query_tags.GetHashIdsFromTag( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, tag, hash_ids = self.modules_files_inbox.inbox_hash_ids, hash_ids_table_name = 'file_inbox', job_status = job_status )
                     
                 else:
                     
                     with self._MakeTemporaryIntegerTable( query_hash_ids, 'hash_id' ) as temp_table_name:
                         
-                        tag_query_hash_ids = self.modules_files_search_tags.GetHashIdsFromTag( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, tag, hash_ids = query_hash_ids, hash_ids_table_name = temp_table_name, job_status = job_status )
+                        tag_query_hash_ids = self.modules_files_query_tags.GetHashIdsFromTag( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, tag, hash_ids = query_hash_ids, hash_ids_table_name = temp_table_name, job_status = job_status )
                         
                     
                 
@@ -1364,7 +575,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
                 
                 if query_hash_ids is None or ( is_inbox and len( query_hash_ids ) == len( self.modules_files_inbox.inbox_hash_ids ) ):
                     
-                    namespace_query_hash_ids = self.modules_files_search_tags.GetHashIdsThatHaveTagsComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, namespace_wildcard = namespace, job_status = job_status )
+                    namespace_query_hash_ids = self.modules_files_query_tags.GetHashIdsThatHaveTagsComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, namespace_wildcard = namespace, job_status = job_status )
                     
                 else:
                     
@@ -1372,7 +583,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
                         
                         self._AnalyzeTempTable( temp_table_name )
                         
-                        namespace_query_hash_ids = self.modules_files_search_tags.GetHashIdsThatHaveTagsComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, namespace_wildcard = namespace, hash_ids_table_name = temp_table_name, job_status = job_status )
+                        namespace_query_hash_ids = self.modules_files_query_tags.GetHashIdsThatHaveTagsComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, namespace_wildcard = namespace, hash_ids_table_name = temp_table_name, job_status = job_status )
                         
                     
                 
@@ -1394,7 +605,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
                 
                 if query_hash_ids is None:
                     
-                    wildcard_query_hash_ids = self.modules_files_search_tags.GetHashIdsFromWildcardComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, wildcard, job_status = job_status )
+                    wildcard_query_hash_ids = self.modules_files_query_tags.GetHashIdsFromWildcardComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, wildcard, job_status = job_status )
                     
                 else:
                     
@@ -1402,7 +613,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
                         
                         self._AnalyzeTempTable( temp_table_name )
                         
-                        wildcard_query_hash_ids = self.modules_files_search_tags.GetHashIdsFromWildcardComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, wildcard, hash_ids = query_hash_ids, hash_ids_table_name = temp_table_name, job_status = job_status )
+                        wildcard_query_hash_ids = self.modules_files_query_tags.GetHashIdsFromWildcardComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, wildcard, hash_ids = query_hash_ids, hash_ids_table_name = temp_table_name, job_status = job_status )
                         
                     
                 
@@ -1454,7 +665,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
             
             if location_context.IsAllKnownFiles():
                 
-                query_hash_ids = intersection_update_qhi( query_hash_ids, self.modules_files_search_tags.GetHashIdsThatHaveTagsComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, job_status = job_status ) )
+                query_hash_ids = intersection_update_qhi( query_hash_ids, self.modules_files_query_tags.GetHashIdsThatHaveTagsComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, job_status = job_status ) )
                 
             else:
                 
@@ -1853,7 +1064,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
                 
                 for tag in tags_to_exclude:
                     
-                    unwanted_hash_ids = self.modules_files_search_tags.GetHashIdsFromTag( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, tag, hash_ids = query_hash_ids, hash_ids_table_name = temp_table_name, job_status = job_status )
+                    unwanted_hash_ids = self.modules_files_query_tags.GetHashIdsFromTag( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, tag, hash_ids = query_hash_ids, hash_ids_table_name = temp_table_name, job_status = job_status )
                     
                     query_hash_ids.difference_update( unwanted_hash_ids )
                     
@@ -1867,7 +1078,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
                 
                 for namespace in namespaces_to_exclude:
                     
-                    unwanted_hash_ids = self.modules_files_search_tags.GetHashIdsThatHaveTagsComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, namespace_wildcard = namespace, hash_ids_table_name = temp_table_name, job_status = job_status )
+                    unwanted_hash_ids = self.modules_files_query_tags.GetHashIdsThatHaveTagsComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, namespace_wildcard = namespace, hash_ids_table_name = temp_table_name, job_status = job_status )
                     
                     query_hash_ids.difference_update( unwanted_hash_ids )
                     
@@ -1881,7 +1092,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
                 
                 for wildcard in wildcards_to_exclude:
                     
-                    unwanted_hash_ids = self.modules_files_search_tags.GetHashIdsFromWildcardComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, wildcard, hash_ids = query_hash_ids, hash_ids_table_name = temp_table_name, job_status = job_status )
+                    unwanted_hash_ids = self.modules_files_query_tags.GetHashIdsFromWildcardComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, wildcard, hash_ids = query_hash_ids, hash_ids_table_name = temp_table_name, job_status = job_status )
                     
                     query_hash_ids.difference_update( unwanted_hash_ids )
                     
@@ -1920,7 +1131,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
         
         for predicate in system_predicates.GetAdvancedRatingsPredicates():
             
-            query_hash_ids = self._DoAdvancedRatingPredicateExclusiveOnly( predicate, query_hash_ids, job_status = job_status )
+            query_hash_ids = self.modules_files_query_ratings.GetHashIdsFromAdvancedRatingPredicateExclusiveOnly( predicate, query_hash_ids, job_status = job_status )
             
         
         if king_filter is not None and not king_filter:
@@ -2077,7 +1288,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
                     
                     self._AnalyzeTempTable( temp_table_name )
                     
-                    nonzero_tag_query_hash_ids = self.modules_files_search_tags.GetHashIdsThatHaveTagsComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, hash_ids_table_name = temp_table_name, namespace_wildcard = namespace_wildcard, job_status = job_status )
+                    nonzero_tag_query_hash_ids = self.modules_files_query_tags.GetHashIdsThatHaveTagsComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, hash_ids_table_name = temp_table_name, namespace_wildcard = namespace_wildcard, job_status = job_status )
                     
                     if is_zero:
                         
@@ -2093,7 +1304,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
             
             if len( specific_number_tests ) > 0:
                 
-                hash_id_tag_counts = self.modules_files_search_tags.GetHashIdsAndNonZeroTagCounts( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, query_hash_ids, namespace_wildcard = namespace_wildcard, job_status = job_status )
+                hash_id_tag_counts = self.modules_files_query_tags.GetHashIdsAndNonZeroTagCounts( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, query_hash_ids, namespace_wildcard = namespace_wildcard, job_status = job_status )
                 
                 good_tag_count_hash_ids = { hash_id for ( hash_id, count ) in hash_id_tag_counts if megalambda( count ) }
                 
@@ -2123,7 +1334,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
                 
                 self._AnalyzeTempTable( temp_table_name )
                 
-                good_hash_ids = self.modules_files_search_tags.GetHashIdsThatHaveTagAsNumComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, namespace_wildcard, num, '>', hash_ids = query_hash_ids, hash_ids_table_name = temp_table_name, job_status = job_status )
+                good_hash_ids = self.modules_files_query_tags.GetHashIdsThatHaveTagAsNumComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, namespace_wildcard, num, '>', hash_ids = query_hash_ids, hash_ids_table_name = temp_table_name, job_status = job_status )
                 
             
             query_hash_ids.intersection_update( good_hash_ids )
@@ -2137,7 +1348,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
                 
                 self._AnalyzeTempTable( temp_table_name )
                 
-                good_hash_ids = self.modules_files_search_tags.GetHashIdsThatHaveTagAsNumComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, namespace_wildcard, num, '<', hash_ids = query_hash_ids, hash_ids_table_name = temp_table_name, job_status = job_status )
+                good_hash_ids = self.modules_files_query_tags.GetHashIdsThatHaveTagAsNumComplexLocation( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, location_context, tag_context, namespace_wildcard, num, '<', hash_ids = query_hash_ids, hash_ids_table_name = temp_table_name, job_status = job_status )
                 
             
             query_hash_ids.intersection_update( good_hash_ids )
@@ -2193,7 +1404,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
         
         if query_hash_ids is None:
             
-            result = self.modules_files_search_tags.GetHashIdsFromTagAdvanced(
+            result = self.modules_files_query_tags.GetHashIdsFromTagAdvanced(
                 tag,
                 tag_display_type,
                 statuses,
@@ -2208,7 +1419,7 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
                 
                 self._AnalyzeTempTable( temp_table_name )
                 
-                result = self.modules_files_search_tags.GetHashIdsFromTagAdvanced(
+                result = self.modules_files_query_tags.GetHashIdsFromTagAdvanced(
                     tag,
                     tag_display_type,
                     statuses,
@@ -2222,220 +1433,6 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
             
         
         return result
-        
-    
-    def _DoAdvancedRatingPredicate( self, predicate: ClientSearchPredicate.Predicate, query_hash_ids: set[ int ] | None, job_status: ClientThreading.JobStatus | None = None ) -> set[ int ] | None:
-        
-        ( logical_operator, service_specifier_primary, service_specifier_secondary, rated ) = predicate.GetValue()
-        
-        if logical_operator == HC.LOGICAL_OPERATOR_ONLY:
-            
-            service_keys_primary = service_specifier_primary.GetSpecificKeys()
-            
-            service_keys_secondary = service_specifier_secondary.GetSpecificKeys().difference( service_keys_primary )
-            
-            # if rated, we are saying: ALL of PRIMARY have, NONE of remainder SECONDARY have
-            # if not rated, we are saying: NONE of PRIMARY have, ALL of remainder SECONDARY have
-            
-            predicate_primary = ClientSearchPredicate.Predicate(
-                ClientSearchPredicate.PREDICATE_TYPE_SYSTEM_RATING_ADVANCED,
-                (
-                    HC.LOGICAL_OPERATOR_ALL,
-                    ClientServices.ServiceSpecifier( service_keys = service_keys_primary ),
-                    ClientServices.ServiceSpecifier(),
-                    rated
-                )
-            )
-            
-            predicate_secondary = ClientSearchPredicate.Predicate(
-                ClientSearchPredicate.PREDICATE_TYPE_SYSTEM_RATING_ADVANCED,
-                (
-                    HC.LOGICAL_OPERATOR_ALL,
-                    ClientServices.ServiceSpecifier( service_keys = service_keys_secondary ),
-                    ClientServices.ServiceSpecifier(),
-                    not rated
-                )
-            )
-            
-            # we have to do the 'rated' one first to establish query_hash_ids as a real thing (if it is currently None)
-            if rated:
-                
-                ( first_predicate, second_predicate ) = ( predicate_primary, predicate_secondary )
-                
-            else:
-                
-                ( first_predicate, second_predicate ) = ( predicate_secondary, predicate_primary )
-                
-            
-            query_hash_ids = self._DoAdvancedRatingPredicate( first_predicate, query_hash_ids, job_status = job_status )
-            
-            if job_status is not None and job_status.IsCancelled():
-                
-                return set()
-                
-            
-            query_hash_ids = self._DoAdvancedRatingPredicate( second_predicate, query_hash_ids, job_status = job_status )
-            
-        else:
-            
-            if not rated and query_hash_ids is None:
-                
-                return set()
-                
-            
-            cancelled_hook = None
-            
-            if job_status is not None:
-                
-                cancelled_hook = job_status.IsCancelled
-                
-            
-            # could mount the query_hash_ids to a temp table here if we want, but most of the time I think this'll be fast
-            
-            service_types_to_ids = self.modules_services.GetServiceTypesToServiceIds( service_specifier_primary )
-            
-            star_service_ids = []
-            star_service_ids.extend( service_types_to_ids.get( HC.LOCAL_RATING_LIKE, [] ) )
-            star_service_ids.extend( service_types_to_ids.get( HC.LOCAL_RATING_NUMERICAL, [] ) )
-            
-            incdec_service_ids = service_types_to_ids.get( HC.LOCAL_RATING_INCDEC, [] )
-            
-            if logical_operator == HC.LOGICAL_OPERATOR_ANY:
-                
-                if rated:
-                    
-                    # the files that are rated anywhere, simple union
-                    
-                    result_hash_ids = set()
-                    
-                    if len( star_service_ids ) > 0:
-                        
-                        query = f'SELECT DISTINCT hash_id FROM local_ratings WHERE service_id IN {HydrusLists.SplayListForDB( star_service_ids )};'
-                        
-                        result_hash_ids.update( self._STI( self._ExecuteCancellable( query, (), cancelled_hook ) ) )
-                        
-                    
-                    if len( incdec_service_ids ) > 0:
-                        
-                        query = f'SELECT DISTINCT hash_id FROM local_incdec_ratings WHERE service_id IN {HydrusLists.SplayListForDB( incdec_service_ids )} AND rating > 0;'
-                        
-                        result_hash_ids.update( self._STI( self._ExecuteCancellable( query, (), cancelled_hook ) ) )
-                        
-                    
-                    query_hash_ids = intersection_update_qhi( query_hash_ids, result_hash_ids )
-                    
-                else:
-                    
-                    # the files that are not-rated anywhere, aka anything not rated everywhere
-                    
-                    predicate_exclusive = ClientSearchPredicate.Predicate(
-                        ClientSearchPredicate.PREDICATE_TYPE_SYSTEM_RATING_ADVANCED,
-                        (
-                            HC.LOGICAL_OPERATOR_ALL,
-                            service_specifier_primary,
-                            service_specifier_secondary,
-                            True
-                        )
-                    )
-                    
-                    undesired_hash_ids = self._DoAdvancedRatingPredicate( predicate_exclusive, set( query_hash_ids ), job_status = job_status )
-                    
-                    query_hash_ids.difference_update( undesired_hash_ids )
-                    
-                
-            elif logical_operator == HC.LOGICAL_OPERATOR_ALL:
-                
-                if rated:
-                    
-                    # the files are rated everywhere, simple intersection
-                    
-                    result_hash_ids = None
-                    
-                    for service_id in star_service_ids:
-                        
-                        query = 'SELECT hash_id FROM local_ratings WHERE service_id = ?;'
-                        
-                        this_service_hash_ids = self._STS( self._ExecuteCancellable( query, ( service_id, ), cancelled_hook ) )
-                        
-                        if result_hash_ids is None:
-                            
-                            result_hash_ids = this_service_hash_ids
-                            
-                        else:
-                            
-                            result_hash_ids.intersection_update( this_service_hash_ids )
-                            
-                        
-                    
-                    for service_id in incdec_service_ids:
-                        
-                        query = 'SELECT hash_id FROM local_incdec_ratings WHERE service_id = ? AND rating > 0;'
-                        
-                        this_service_hash_ids = self._STS( self._ExecuteCancellable( query, ( service_id, ), cancelled_hook ) )
-                        
-                        if result_hash_ids is None:
-                            
-                            result_hash_ids = this_service_hash_ids
-                            
-                        else:
-                            
-                            result_hash_ids.intersection_update( this_service_hash_ids )
-                            
-                        
-                    
-                    if result_hash_ids is None:
-                        
-                        result_hash_ids = set()
-                        
-                    
-                    query_hash_ids = intersection_update_qhi( query_hash_ids, result_hash_ids )
-                    
-                else:
-                    
-                    # the files are not-rated everywhere, i.e. anything not rated anywhere
-                    
-                    predicate_exclusive = ClientSearchPredicate.Predicate(
-                        ClientSearchPredicate.PREDICATE_TYPE_SYSTEM_RATING_ADVANCED,
-                        (
-                            HC.LOGICAL_OPERATOR_ANY,
-                            service_specifier_primary,
-                            service_specifier_secondary,
-                            True
-                        )
-                    )
-                    
-                    undesired_hash_ids = self._DoAdvancedRatingPredicate( predicate_exclusive, set( query_hash_ids ), job_status = job_status )
-                    
-                    query_hash_ids.difference_update( undesired_hash_ids )
-                    
-                
-            
-        
-        return query_hash_ids
-        
-    
-    def _DoAdvancedRatingPredicateExclusiveOnly( self, predicate: ClientSearchPredicate.Predicate, query_hash_ids: set[ int ], job_status: ClientThreading.JobStatus | None = None ) -> set[ int ]:
-        
-        ( logical_operator, service_specifier_primary, service_specifier_secondary, rated ) = predicate.GetValue()
-        
-        if not rated and logical_operator != HC.LOGICAL_OPERATOR_ONLY:
-            
-            query_hash_ids = self._DoAdvancedRatingPredicate( predicate, query_hash_ids, job_status = job_status )
-            
-        
-        return query_hash_ids
-        
-    
-    def _DoAdvancedRatingPredicateInclusiveOnly( self, predicate: ClientSearchPredicate.Predicate, query_hash_ids: set[ int ] | None, job_status: ClientThreading.JobStatus | None = None ) -> set[ int ] | None:
-        
-        ( logical_operator, service_specifier_primary, service_specifier_secondary, rated ) = predicate.GetValue()
-        
-        if rated or logical_operator == HC.LOGICAL_OPERATOR_ONLY:
-            
-            query_hash_ids = self._DoAdvancedRatingPredicate( predicate, query_hash_ids, job_status = job_status )
-            
-        
-        return query_hash_ids
         
     
     def _DoNotePreds( self, system_predicates: ClientSearchFileSearchContext.FileSystemPredicates, query_hash_ids: set[ int ] | None, job_status: ClientThreading.JobStatus | None = None ) -> set[ int ] | None:
@@ -2541,118 +1538,6 @@ class ClientDBFilesQuery( ClientDBModule.ClientDBModule ):
             
             return query_hash_ids
             
-        
-    
-    def _DoSimpleRatingPreds( self, file_search_context: ClientSearchFileSearchContext.FileSearchContext, query_hash_ids: set[ int ] | None, job_status: ClientThreading.JobStatus | None = None ) -> set[ int ] | None:
-        
-        cancelled_hook = None
-        
-        if job_status is not None:
-            
-            cancelled_hook = job_status.IsCancelled
-            
-        
-        system_predicates = file_search_context.GetSystemPredicates()
-        
-        for ( operator, value, rating_service_key ) in system_predicates.GetRatingsPredicates():
-            
-            service_id = self.modules_services.GetServiceId( rating_service_key )
-            
-            if value == 'not rated':
-                
-                continue
-                
-            
-            if value == 'rated':
-                
-                rating_hash_ids = self._STI( self._ExecuteCancellable( 'SELECT hash_id FROM local_ratings WHERE service_id = ?;', ( service_id, ), cancelled_hook ) )
-                
-                query_hash_ids = intersection_update_qhi( query_hash_ids, rating_hash_ids )
-                
-            else:
-                
-                service = CG.client_controller.services_manager.GetService( rating_service_key )
-                
-                service_type = service.GetServiceType()
-                
-                if service_type in HC.STAR_RATINGS_SERVICES:
-                    
-                    if service.GetServiceType() == HC.LOCAL_RATING_LIKE:
-                        
-                        half_a_star_value = 0.5
-                        
-                    else:
-                        
-                        one_star_value = service.GetOneStarValue()
-                        
-                        half_a_star_value = one_star_value / 2
-                        
-                    
-                    if isinstance( value, str ):
-                        
-                        value = float( value )
-                        
-                    
-                    # floats are a pain! as is storing rating as 0.0-1.0 and then allowing number of stars to change!
-                    
-                    if operator == HC.UNICODE_APPROX_EQUAL:
-                        
-                        predicate = str( ( value - half_a_star_value ) * 0.8 ) + ' < rating AND rating < ' + str( ( value + half_a_star_value ) * 1.2 )
-                        
-                    elif operator == '<':
-                        
-                        predicate = 'rating <= ' + str( value - half_a_star_value )
-                        
-                    elif operator == '>':
-                        
-                        predicate = 'rating > ' + str( value + half_a_star_value )
-                        
-                    elif operator == '=':
-                        
-                        predicate = str( value - half_a_star_value ) + ' < rating AND rating <= ' + str( value + half_a_star_value )
-                        
-                    else:
-                        
-                        continue
-                        
-                    
-                    query = f'SELECT hash_id FROM local_ratings WHERE service_id = ? AND {predicate};'
-                    
-                    rating_hash_ids = self._STI( self._ExecuteCancellable( query, ( service_id, ), cancelled_hook ) )
-                    
-                    query_hash_ids = intersection_update_qhi( query_hash_ids, rating_hash_ids )
-                    
-                elif service_type == HC.LOCAL_RATING_INCDEC:
-                    
-                    if operator == '<' or ( operator == '=' and value == 0 ):
-                        
-                        continue
-                        
-                    else:
-                        
-                        if operator == HC.UNICODE_APPROX_EQUAL:
-                            
-                            min_value = max( value - 1, int( value * 0.8 ) )
-                            max_value = min( value + 1, int( value * 1.2 ) )
-                            
-                            predicate = '{} < rating AND rating < {}'.format( min_value, max_value )
-                            
-                        else:
-                            
-                            predicate = 'rating {} {}'.format( operator, value )
-                            
-                        
-                        query = f'SELECT hash_id FROM local_incdec_ratings WHERE service_id = ? AND {predicate};'
-                        
-                        rating_hash_ids = self._STI( self._ExecuteCancellable( query, ( service_id, ), cancelled_hook ) )
-                        
-                        query_hash_ids = intersection_update_qhi( query_hash_ids, rating_hash_ids )
-                        
-                    
-                
-            
-        
-        return query_hash_ids
         
     
     def _DoSpecificKnownURLPreds( self, file_search_context: ClientSearchFileSearchContext.FileSearchContext, query_hash_ids: set[ int ] | None, allowed_rule_types: collections.abc.Collection[ str ] ) -> set[ int ] | None:

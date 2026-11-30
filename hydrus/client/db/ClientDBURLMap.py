@@ -5,7 +5,10 @@ import typing
 
 from hydrus.core import HydrusConstants as HC
 from hydrus.core import HydrusData
+from hydrus.core import HydrusNumbers
 
+from hydrus.client import ClientGlobals as CG
+from hydrus.client import ClientThreading
 from hydrus.client.db import ClientDBMaster
 from hydrus.client.db import ClientDBModule
 from hydrus.client.networking import ClientNetworkingURLClass
@@ -43,6 +46,39 @@ class ClientDBURLMap( ClientDBModule.ClientDBModule ):
         url_id = self.modules_urls.GetURLId( url )
         
         self._Execute( 'INSERT OR IGNORE INTO url_map ( hash_id, url_id ) VALUES ( ?, ? );', ( hash_id, url_id ) )
+        
+    
+    def ClearOrphanURLMappings( self ):
+        
+        job_status = ClientThreading.JobStatus( cancellable = True )
+        
+        job_status.SetStatusTitle( 'clear orphan url mappings' )
+        
+        CG.client_controller.pub( 'modal_message', job_status )
+        
+        try:
+            
+            job_status.SetStatusText( 'clearing orphans' )
+            
+            self._Execute( 'DELETE FROM url_map WHERE NOT EXISTS ( SELECT 1 FROM urls WHERE urls.url_id = url_map.url_id );' )
+            
+            num_deleted = self._GetRowCount()
+            
+            if num_deleted > 0:
+                
+                HydrusData.ShowText( f'{HydrusNumbers.ToHumanInt( num_deleted )} orphan url mappings deleted!' )
+                
+            else:
+                
+                HydrusData.ShowText( 'No orphan url mappings found!' )
+                
+            
+        finally:
+            
+            job_status.SetStatusText( 'done!' )
+            
+            job_status.FinishAndDismiss()
+            
         
     
     def DeleteMapping( self, hash_id: int, url: str ):

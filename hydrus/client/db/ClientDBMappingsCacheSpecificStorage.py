@@ -519,7 +519,7 @@ class ClientDBMappingsCacheSpecificStorage( ClientDBModule.ClientDBModule ):
         return FilteredMappingsGenerator( file_service_ids_to_valid_hash_ids, mappings_ids )
         
     
-    def GetMissingServicePairs( self ):
+    def GetMissingServicePairs( self ) -> list[ tuple[ int, int ] ]:
         
         return self._missing_tag_service_pairs
         

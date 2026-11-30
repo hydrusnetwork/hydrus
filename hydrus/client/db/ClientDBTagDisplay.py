@@ -717,3 +717,4 @@ class ClientDBTagDisplay( ClientDBModule.ClientDBModule ):
         
         self._cursor_transaction_wrapper.pub_after_job( 'notify_new_tag_display_application' )
         
+    

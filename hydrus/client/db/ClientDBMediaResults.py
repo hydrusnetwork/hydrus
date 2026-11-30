@@ -95,6 +95,18 @@ class ClientDBMediaResults( ClientDBModule.ClientDBModule ):
         return hashes_that_need_refresh
         
     
+    def ForceFiletype( self, hashes, mime ):
+        
+        hash_ids_to_hashes = self.modules_hashes_local_cache.GetHashIdsToHashes( hashes = hashes )
+        
+        for hash_id in hash_ids_to_hashes.keys():
+            
+            self.modules_files_metadata_basic.SetForcedFiletype( hash_id, mime )
+            
+        
+        self.ForceRefreshFileInfoManagers( hash_ids_to_hashes )
+        
+    
     def ForceRefreshFileInfoManagers( self, hash_ids_to_hashes: dict ):
         
         hash_ids = list( hash_ids_to_hashes.keys() )

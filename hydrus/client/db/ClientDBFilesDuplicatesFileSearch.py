@@ -11,7 +11,7 @@ from hydrus.client import ClientLocation
 from hydrus.client.db import ClientDBDefinitionsCache
 from hydrus.client.db import ClientDBFilesDuplicatesStorage
 from hydrus.client.db import ClientDBFilesDuplicatesUpdates
-from hydrus.client.db import ClientDBFilesSearch
+from hydrus.client.db import ClientDBFilesQuery
 from hydrus.client.db import ClientDBFilesStorage
 from hydrus.client.db import ClientDBMediaResults
 from hydrus.client.db import ClientDBModule
@@ -29,7 +29,7 @@ class ClientDBFilesDuplicatesFileSearch( ClientDBModule.ClientDBModule ):
         modules_similar_files: ClientDBSimilarFiles.ClientDBSimilarFiles,
         modules_files_duplicates_storage: ClientDBFilesDuplicatesStorage.ClientDBFilesDuplicatesStorage,
         modules_files_duplicates_updates: ClientDBFilesDuplicatesUpdates.ClientDBFilesDuplicatesUpdates,
-        modules_files_query: ClientDBFilesSearch.ClientDBFilesQuery,
+        modules_files_query: ClientDBFilesQuery.ClientDBFilesQuery,
         modules_media_results: ClientDBMediaResults.ClientDBMediaResults
         ):
         
