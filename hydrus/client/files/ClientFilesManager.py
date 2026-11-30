@@ -49,7 +49,8 @@ class ClientFilesManager( object ):
         
         self._allow_deferred_physical_deletes = True
         
-        self._bad_error_occurred = False
+        self._critical_drive_error_has_occurred = False
+        
         self._missing_subfolders = set()
         
         self._Reinit()
@@ -127,6 +128,8 @@ class ClientFilesManager( object ):
             subfolder = self._GetSubfolderForFile( hash, 't' )
             
             if not subfolder.PathExists():
+                
+                self._HandleCriticalDriveError()
                 
                 raise HydrusExceptions.DirectoryMissingException( f'The directory {subfolder} was not found! Reconnect the missing location or shut down the client immediately!' )
                 
@@ -321,10 +324,6 @@ class ClientFilesManager( object ):
                 
             
             if len( self._missing_subfolders ) > 0:
-                
-                self._bad_error_occurred = True
-                
-                #
                 
                 missing_dict = HydrusData.BuildKeyToListDict( [ ( subfolder.base_location, subfolder.prefix ) for subfolder in self._missing_subfolders ] )
                 
@@ -804,11 +803,16 @@ class ClientFilesManager( object ):
     
     def _HandleCriticalDriveError( self ):
         
+        self._critical_drive_error_has_occurred = True
+        
         self._controller.new_options.SetBoolean( 'pause_import_folders_sync', True )
         self._controller.new_options.SetBoolean( 'pause_subs_sync', True )
         self._controller.new_options.SetBoolean( 'pause_all_file_queues', True )
         
-        HydrusData.ShowText( 'A critical drive error has occurred. All importers--subscriptions, import folders, and paged file import queues--have been paused. Once the issue is clear, restart the client and resume your imports under the file and network menus!' )
+        self._controller.new_options.SetBoolean( 'file_maintenance_during_idle', True )
+        self._controller.new_options.SetBoolean( 'file_maintenance_during_active', True )
+        
+        HydrusData.ShowText( 'A critical drive error has occurred. All importers--subscriptions, import folders, and paged file import queues--have been paused. All file maintenance has been paused. Once the issue is clear, restart the client and resume your imports and file maintenance under the file, network, and database menus!' )
         
         self._controller.pub( 'notify_refresh_network_menu' )
         self._controller.pub( 'notify_new_import_folders' )
@@ -833,6 +837,8 @@ class ClientFilesManager( object ):
         for subfolder in subfolders:
             
             if not subfolder.PathExists():
+                
+                self._HandleCriticalDriveError()
                 
                 raise HydrusExceptions.DirectoryMissingException( f'The directory {subfolder.path} was not found! Reconnect the missing location or shut down the client immediately!' )
                 
@@ -1238,7 +1244,7 @@ class ClientFilesManager( object ):
     
     def DoDeferredPhysicalDeletes( self ):
         
-        if not self._allow_deferred_physical_deletes:
+        if self._critical_drive_error_has_occurred or not self._allow_deferred_physical_deletes:
             
             return
             
@@ -1478,13 +1484,6 @@ class ClientFilesManager( object ):
     def Rebalance( self, job_status ):
         
         try:
-            
-            if self._bad_error_occurred:
-                
-                HydrusData.ShowText( 'A serious file error has previously occurred during this session, so further file moving will not be reattempted. Please restart the client before trying again.' )
-                
-                return
-                
             
             with self._master_locations_rwlock.write:
                 
