@@ -1691,7 +1691,7 @@ class ReviewNetworkSessionsPanel( ClientGUIScrolledPanels.ReviewPanel ):
                     cookie.discard = True
                     
                 
-                self._SetActualCookie( cookie )
+                ClientNetworkingSessions.AddCookieToSessionManagerActualCookie( self._session_manager, cookie )
                 
                 num_added += 1
                 
@@ -1759,11 +1759,9 @@ class ReviewNetworkSessionsPanel( ClientGUIScrolledPanels.ReviewPanel ):
                     expires = None
                     
                 
-                session = self._session_manager.GetSessionForDomain( domain, intending_to_give_it_work_or_change_a_cookie = True )
+                cookie = ClientNetworkingSessions.CreateCookie( name, value, domain, path, expires )
                 
-                ClientNetworkingSessions.AddCookieToSession( session, name, value, domain, path, expires )
-                
-                self._session_manager.SetSessionDirtyForDomain( domain )
+                ClientNetworkingSessions.AddCookieToSessionManagerActualCookie( self._session_manager, cookie )
                 
                 num_added += 1
                 
@@ -2214,17 +2212,7 @@ class ReviewNetworkSessionPanel( ClientGUIScrolledPanels.ReviewPanel ):
     
     def _SetActualCookie( self, cookie: http.cookiejar.Cookie ):
         
-        if cookie.expires == 0:
-            
-            cookie.expires = None
-            cookie.discard = True
-            
-        
-        session = self._session_manager.GetSessionForDomain( cookie.domain, intending_to_give_it_work_or_change_a_cookie = True )
-        
-        ClientNetworkingSessions.AddCookieToSessionActualCookie( session, cookie )
-        
-        self._session_manager.SetSessionDirtyForDomain( cookie.domain )
+        ClientNetworkingSessions.AddCookieToSessionManagerActualCookie( self._session_manager, cookie )
         
     
     def _SetCookie( self, name, value, domain, path, expires ):

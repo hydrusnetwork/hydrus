@@ -40,11 +40,26 @@ def AddCookieToSessionActualCookie( session, cookie: http.cookiejar.Cookie ):
     AddCookiesToSessionActualCookies( session, [ cookie ] )
     
 
+def AddCookieToSessionManagerActualCookie( session_manager: "NetworkSessionManager", cookie: http.cookiejar.Cookie ):
+    
+    session = session_manager.GetSessionForDomain( cookie.domain, intending_to_give_it_work_or_change_a_cookie = True )
+    
+    AddCookieToSessionActualCookie( session, cookie )
+    
+    session_manager.SetSessionDirtyForDomain( cookie.domain )
+    
+
 def AddCookiesToSessionActualCookies( session, list_of_cookies: list[ http.cookiejar.Cookie ] ):
     
     cookies = GetRequestsSessionCookieJar( session )
     
     for cookie in list_of_cookies:
+        
+        if cookie.expires == 0:
+            
+            cookie.expires = None
+            cookie.discard = True
+            
         
         cookies.set_cookie( cookie )
         
