@@ -452,7 +452,7 @@ class EditFormulaPanel( ClientGUIScrolledPanels.EditPanel ):
                         
                     except HydrusExceptions.SerialisationWhitelistException as e:
                         
-                        ClientGUIDialogsMessage.ShowWarning( self, f'That was not a parsing formula! It looked like a {e.wrong_object_name}!' )
+                        ClientGUIDialogsMessage.ShowWarning( self, f'That was not a parsing formula! It looked like a {e.wrong_object_description}!' )
                         
                         return
                         

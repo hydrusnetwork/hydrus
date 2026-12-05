@@ -1747,7 +1747,7 @@ class BetterListCtrlPanel( QW.QWidget ):
                     message += '\n' * 2
                     message += '\n'.join( ( HydrusData.GetTypeName( o ) for o in self._permitted_object_types ) )
                     message += '\n' * 2
-                    message += f'But what you entered seemed to be a {e.wrong_object_name}!'
+                    message += f'But what you entered seemed to be a {e.wrong_object_description}!'
                     
                     ClientGUIDialogsMessage.ShowWarning( self, message )
                     
@@ -1991,7 +1991,7 @@ class BetterListCtrlPanel( QW.QWidget ):
                     message += '\n' * 2
                     message += '\n'.join( ( HydrusData.GetTypeName( o ) for o in self._permitted_object_types ) )
                     message += '\n' * 2
-                    message += f'But what you entered seemed to be a {e.wrong_object_name}!'
+                    message += f'But what you entered seemed to be a {e.wrong_object_description}!'
                     
                     ClientGUIDialogsMessage.ShowWarning( self, message )
                     

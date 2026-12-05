@@ -284,7 +284,7 @@ class StringProcessorWidget( QW.QWidget ):
                 
             except HydrusExceptions.SerialisationWhitelistException as e:
                 
-                raise Exception( f'The imported object was wrong for this control! I was expecting a String Processor, but this was a {e.wrong_object_name}!' )
+                raise Exception( f'The imported object was wrong for this control! I was expecting a String Processor, but this was a {e.wrong_object_description}!' )
                 
             
             self._ImportObject( obj )

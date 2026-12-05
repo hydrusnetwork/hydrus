@@ -270,7 +270,7 @@ class ReviewDownloaderImport( ClientGUIScrolledPanels.ReviewPanel ):
                 
                 if not have_shown_load_error:
                     
-                    message = f'Sorry, at least one of the things you added did not look like a downloader object! It looked like a {e.wrong_object_name}!'
+                    message = f'Sorry, at least one of the things you added did not look like a downloader object! It looked like a {e.wrong_object_description}!'
                     
                     if len( payloads ) > 1:
                         
@@ -815,6 +815,10 @@ class ReviewWhatIsThisObject( ClientGUIScrolledPanels.ReviewPanel ):
                     
                 
                 result_texts.append( result_text )
+                
+            except HydrusExceptions.SerialisationWhitelistException as e:
+                
+                result_texts.append( f'Looks like a {e.wrong_object_description}.' )
                 
             except Exception as e:
                 

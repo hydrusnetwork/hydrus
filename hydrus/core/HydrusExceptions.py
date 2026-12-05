@@ -56,11 +56,11 @@ class QtDeadWindowException( HydrusException ): pass
 class SerialisationException( HydrusException ): pass
 class SerialisationWhitelistException( SerialisationException ):
     
-    def __init__( self, message: str, wrong_object_name: str ):
+    def __init__( self, message: str, wrong_object_description: str ):
         
         super().__init__( message )
         
-        self.wrong_object_name = wrong_object_name
+        self.wrong_object_description = wrong_object_description
         
     
 

@@ -1212,7 +1212,7 @@ class ManageParsingScriptsPanel( ClientGUIScrolledPanels.ManagePanel ):
                         
                     except HydrusExceptions.SerialisationWhitelistException as e:
                         
-                        ClientGUIDialogsMessage.ShowWarning( self, f'That was not a script! It looked like a {e.wrong_object_name}!' )
+                        ClientGUIDialogsMessage.ShowWarning( self, f'That was not a script! It looked like a {e.wrong_object_description}!' )
                         
                         return
                         

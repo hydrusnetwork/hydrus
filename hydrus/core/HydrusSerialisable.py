@@ -193,11 +193,6 @@ class DeserialisationContext( object ):
         self.serialisable_type_whitelist = serialisable_type_whitelist
         self.log_trusted_whitelist_violations = log_trusted_whitelist_violations
         
-        if not self.trusted and not self.log_trusted_whitelist_violations:
-            
-            HydrusData.Print( f'Hey, please let hydev know he is a total genius, using the magic information {( self.trusted, self.serialisable_type_whitelist, self.log_trusted_whitelist_violations )}.' )
-            
-        
     
     def Duplicate( self ):
         
@@ -264,6 +259,8 @@ def CreateFromSerialisableTuple( obj_tuple: tuple, deserialisation_context: Dese
     # thus maybe we do the type scanning in here, and for list/dict we have a custom loading routine
     # when we have 'CreateList...' and friends, have a param there that says just to exclude stuff out the whitelist rather than erroring out. I can use that nicely in listctrl 'forgivable object' gubbins
     
+    name = None
+    
     if len( obj_tuple ) == 3:
         
         ( serialisable_type, version, serialisable_info ) = obj_tuple
@@ -277,7 +274,19 @@ def CreateFromSerialisableTuple( obj_tuple: tuple, deserialisation_context: Dese
         obj = SERIALISABLE_TYPES_TO_OBJECT_TYPES[ serialisable_type ]( name )
         
     
-    obj.InitialiseFromSerialisableInfo( version, serialisable_info, deserialisation_context )
+    try:
+        
+        obj.InitialiseFromSerialisableInfo( version, serialisable_info, deserialisation_context )
+        
+    except HydrusExceptions.SerialisationWhitelistException as e:
+        
+        if name is not None:
+            
+            e.wrong_object_description += f' ("{name}")'
+            
+        
+        raise e from e
+        
     
     return obj
     
@@ -439,7 +448,10 @@ class SerialisableBase( object ):
                     
                 else:
                     
-                    raise HydrusExceptions.SerialisationWhitelistException( f'Was given an object with a type of {self.SERIALISABLE_TYPE} ("{self.SERIALISABLE_NAME}"), but the allowed serialisable types are: {serialisable_type_whitelist}!', self.SERIALISABLE_NAME )
+                    message = f'Was given an object with a type of {self.SERIALISABLE_TYPE} ("{self.SERIALISABLE_NAME}"), but the allowed serialisable types are: {serialisable_type_whitelist}!'
+                    wrong_object_description = f'{self.SERIALISABLE_NAME} ({self.SERIALISABLE_TYPE})'
+                    
+                    raise HydrusExceptions.SerialisationWhitelistException( message, wrong_object_description )
                     
                 
             
@@ -549,7 +561,7 @@ class SerialisableBaseNamed( SerialisableBase ):
     
     def GetSerialisableDescription( self ):
         
-        return f'{self.SERIALISABLE_NAME} ({self.SERIALISABLE_TYPE}) "{self._name}"'
+        return f'{self.SERIALISABLE_NAME} ({self.SERIALISABLE_TYPE}) ("{self._name}")'
         
     
     def GetSerialisableTuple( self ):
