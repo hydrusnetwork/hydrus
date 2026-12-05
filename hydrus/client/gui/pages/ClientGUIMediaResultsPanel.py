@@ -108,6 +108,7 @@ class MediaResultsPanel( CAC.ApplicationCommandProcessorMixin, ClientMediaList.M
         self.setScene( QW.QGraphicsScene( self ) )
         
         self.scene().sceneRectChanged.connect( self._VisibleRectUpdate )
+        self.scene().sceneRectChanged.connect( self._ResetScrollSingleStep )
         
         self.setAlignment( QC.Qt.AlignmentFlag.AlignLeft | QC.Qt.AlignmentFlag.AlignTop ) # alignment of scene within viewport (if scene smaller than viewport)
         
@@ -1425,6 +1426,11 @@ class MediaResultsPanel( CAC.ApplicationCommandProcessorMixin, ClientMediaList.M
             
         
     
+    def _ResetScrollSingleStep( self ):
+        
+        pass
+        
+    
     def _Select( self, file_filter: ClientMediaFileFilter.FileFilter ):
         
         matching_media = file_filter.GetMediaListMedia( self )
@@ -1971,7 +1977,7 @@ class MediaResultsPanel( CAC.ApplicationCommandProcessorMixin, ClientMediaList.M
             
         
     
-    def _VisibleRectUpdate( self, force: bool = False ):
+    def _VisibleRectUpdate( self, force: bool = False ) -> bool:
             
             visible_rect = self.mapToScene( self.viewport().rect() ).boundingRect()
             
@@ -1981,8 +1987,13 @@ class MediaResultsPanel( CAC.ApplicationCommandProcessorMixin, ClientMediaList.M
                 
                 self.visibleRectChanged.emit( visible_rect )
                 
+                return True
+                
+            
+            return False
             
         
+    
     def AddMediaResults( self, page_key, media_results ):
         
         if page_key == self._page_key:
@@ -2787,6 +2798,8 @@ class MediaResultsPanel( CAC.ApplicationCommandProcessorMixin, ClientMediaList.M
         
         self._VisibleRectUpdate()
         
+        self._ResetScrollSingleStep()
+        
     
     def scrollContentsBy( self, dx: int, dy: int ):
         
@@ -2828,6 +2841,8 @@ class MediaResultsPanel( CAC.ApplicationCommandProcessorMixin, ClientMediaList.M
         
         self._VisibleRectUpdate()
         
+        self._ResetScrollSingleStep()
+        
     
     def ShowMediaFullScreen( self, media ):
         
@@ -2858,6 +2873,11 @@ class MediaResultsPanel( CAC.ApplicationCommandProcessorMixin, ClientMediaList.M
         if event.type() in ( QC.QEvent.Type.Resize, QC.QEvent.Type.UpdateRequest, QC.QEvent.Type.Paint, QC.QEvent.Type.LayoutRequest ):
             
             self._VisibleRectUpdate()
+            
+            if event.type() in ( QC.QEvent.Type.Resize, QC.QEvent.Type.LayoutRequest ):
+                
+                self._ResetScrollSingleStep()
+                
             
         
         return event_result

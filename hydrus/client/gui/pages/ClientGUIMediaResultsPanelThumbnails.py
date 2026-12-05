@@ -123,11 +123,6 @@ class MediaResultsPanelThumbnails( ClientGUIMediaResultsPanel.MediaResultsPanel 
         
         self._ArrangeThumbnails()
         
-        # WOOP WOOP, this does not work well when called here!
-        # if we set it here, it sets to 126 or whatever, and then when the page is later, actually shown, it gets transmogrified into half, 63
-        # therefore we do it on the next frame and reset on pageshown, let's go
-        CG.client_controller.CallAfterQtSafe( self, self._ResetThumbnailScrollSingleStep )
-        
         CG.client_controller.sub( self, 'MaintainPageCache', 'memory_maintenance_pulse' )
         CG.client_controller.sub( self, 'NotifyFilesNeedRedraw', 'notify_files_need_redraw' )
         CG.client_controller.sub( self, 'NewThumbnails', 'new_thumbnails' )
@@ -148,6 +143,8 @@ class MediaResultsPanelThumbnails( ClientGUIMediaResultsPanel.MediaResultsPanel 
         # do a forced update here, since even if the visible rect of the scene itself hasn't changed, new thumbs might have appeared / removed ones disappeared
         # without this newly appearing thumbs on e.g. a download page would not be visible until a scene rect update happens for some other reason
         self._VisibleRectUpdate( force = True )
+        
+        self._ResetScrollSingleStep()
         
     
     def _CheckDnDIsOK( self, drag_object ):
@@ -481,7 +478,11 @@ class MediaResultsPanelThumbnails( ClientGUIMediaResultsPanel.MediaResultsPanel 
         CG.client_controller.pub( 'notify_new_pages_count' )
         
     
-    def _ResetThumbnailScrollSingleStep( self ):
+    def _ResetScrollSingleStep( self ):
+        
+        # it seems a GraphicsView likes to reset the SingleStep value on basically any resize of the virtual areas involved here
+        # for a while I had some mickey-mouse solutions here where I was pre-emptively CallAftering the scollbar setting during thumb regen and catching the post-resize event situation where it was reset
+        # simply changing it so this guy is called on various resize/layout events, usually after the _VisibleRectUpdate, seems to fix everything
         
         if not self.isVisible():
             
@@ -1461,19 +1462,6 @@ class MediaResultsPanelThumbnails( ClientGUIMediaResultsPanel.MediaResultsPanel 
         super().NotifyNewStyleOrColourset()
         
     
-    def PageShown( self ):
-        
-        super().PageShown()
-        
-        # yeah so if we don't set this on the frame after every show, it seems to cut in half!?
-        # maybe it is something to do with the position preservation in this method's super?
-        # maybe a relayout is doing it, maybe something like fitInView. it isn't going to a clean 50 default either, but actually half, so 126->63
-        # the halving happens _after_ showEvent completes
-        # it re-breaks on every hide but does not compound, so there is an idempotent mess-up here. I think a misfiring 'adjust for device independent pixels' call somewhere
-        # I worked on this a bit and think it is a QGV Qt bug. wasn't true for QWidget
-        CG.client_controller.CallAfterQtSafe( self, self._ResetThumbnailScrollSingleStep )
-        
-    
     def ProcessApplicationCommand( self, command: CAC.ApplicationCommand ) -> bool:
         
         command_matched = True
@@ -1653,8 +1641,6 @@ class MediaResultsPanelThumbnails( ClientGUIMediaResultsPanel.MediaResultsPanel 
             
             self._media_to_thumbnails[ media ].ClearCachesAndInvalidate()
             
-        
-        self._ResetThumbnailScrollSingleStep()
         
         self._ArrangeThumbnails()
         
