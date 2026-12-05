@@ -1211,7 +1211,7 @@ class TimeDeltaWidget( QW.QWidget ):
     
     timeDeltaChanged = QC.Signal()
     
-    def __init__( self, parent, min = 1, days = False, hours = False, minutes = False, seconds = False, milliseconds = False, monthly_allowed = False, monthly_label = 'monthly', negative_allowed = False, max_days = 3523 ):
+    def __init__( self, parent, min = 1, days = False, hours = False, minutes = False, seconds = False, milliseconds = False, monthly_allowed = False, monthly_label = 'monthly', negative_allowed = False, max_days = 36525 ):
         
         super().__init__( parent )
         

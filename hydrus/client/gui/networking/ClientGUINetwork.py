@@ -140,7 +140,7 @@ class EditCookiePanel( ClientGUIScrolledPanels.EditPanel ):
             
             panel = ClientGUIScrolledPanels.EditSingleCtrlPanel( dlg )
             
-            control = ClientGUITime.TimeDeltaWidget( panel, min = 1200, days = True, hours = True, minutes = True, seconds = True, monthly_allowed = False, max_days = 366 * 200 )
+            control = ClientGUITime.TimeDeltaWidget( panel, min = 1200, days = True, hours = True, minutes = True, seconds = True, monthly_allowed = False )
             
             if self._expires is None:
                 
