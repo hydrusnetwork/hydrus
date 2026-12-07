@@ -672,11 +672,20 @@ class EditFileSeedCachePanel( ClientGUIScrolledPanels.EditPanel ):
                     ClientGUIMenus.AppendMenuLabel( url_submenu, f'request url: {request_url}', copy_text = request_url )
                     
                 
-                url_to_fetch = CG.client_controller.network_engine.domain_manager.GetURLToFetch( request_url )
-                
-                if url_to_fetch != request_url:
+                try:
                     
-                    ClientGUIMenus.AppendMenuLabel( url_submenu, f'(API/Redirect) actual url that will be fetched: {url_to_fetch}', copy_text = url_to_fetch )
+                    url_to_fetch = CG.client_controller.network_engine.domain_manager.GetURLToFetch( request_url )
+                    
+                    if url_to_fetch != request_url:
+                        
+                        ClientGUIMenus.AppendMenuLabel( url_submenu, f'(API/Redirect) actual url that will be fetched: {url_to_fetch}', copy_text = url_to_fetch )
+                        
+                    
+                except HydrusExceptions.URLClassException as e:
+                    
+                    url_to_fetch = request_url
+                    
+                    ClientGUIMenus.AppendMenuLabel( url_submenu, f'Could not determine (API/Redirect) actual url that will be fetched: {e}', copy_text = str( e ) )
                     
                 
                 if referral_url is not None:
