@@ -97,10 +97,6 @@ def GenerateDefaultServiceDictionary( service_type: int ):
         dictionary[ 'support_cors' ] = False
         dictionary[ 'log_requests' ] = False
         
-        dictionary[ 'external_scheme_override' ] = None
-        dictionary[ 'external_host_override' ] = None
-        dictionary[ 'external_port_override' ] = None
-        
         dictionary[ 'allow_non_local_connections' ] = False
         dictionary[ 'use_https' ] = False
         
@@ -529,9 +525,6 @@ class ServiceLocalServerService( Service ):
         dictionary[ 'log_requests' ] = self._log_requests
         dictionary[ 'bandwidth_tracker' ] = self._bandwidth_tracker
         dictionary[ 'bandwidth_rules' ] = self._bandwidth_rules
-        dictionary[ 'external_scheme_override' ] = self._external_scheme_override
-        dictionary[ 'external_host_override' ] = self._external_host_override
-        dictionary[ 'external_port_override' ] = self._external_port_override
         dictionary[ 'use_https' ] = self._use_https
         
         return dictionary
@@ -547,9 +540,6 @@ class ServiceLocalServerService( Service ):
         self._log_requests = dictionary[ 'log_requests' ]
         self._bandwidth_tracker = dictionary[ 'bandwidth_tracker' ]
         self._bandwidth_rules = dictionary[ 'bandwidth_rules' ]
-        self._external_scheme_override = dictionary[ 'external_scheme_override' ]
-        self._external_host_override = dictionary[ 'external_host_override' ]
-        self._external_port_override = dictionary[ 'external_port_override' ]
         self._use_https = dictionary[ 'use_https' ]
         
         # this should support the same serverservice interface so we can just toss it at the regular serverengine and all the bandwidth will work ok

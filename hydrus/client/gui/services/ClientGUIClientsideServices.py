@@ -377,7 +377,7 @@ class EditClientServicePanel( ClientGUIScrolledPanels.EditPanel ):
         
         if self._service_type == HC.CLIENT_API_SERVICE:
             
-            self._panels.append( EditServiceClientServerSubPanel( self, self._service_type, self._dictionary ) )
+            self._panels.append( EditServiceClientAPISubPanel( self, self._service_type, self._dictionary ) )
             
         
         if self._service_type in HC.RATINGS_SERVICES:
@@ -1090,43 +1090,33 @@ class EditServiceRestrictedSubPanel( ClientGUICommon.StaticBox ):
         
     
 
-class EditServiceClientServerSubPanel( ClientGUICommon.StaticBox ):
+class EditServiceClientAPISubPanel( ClientGUICommon.StaticBox ):
     
     def __init__( self, parent, service_type, dictionary ):
         
         super().__init__( parent, 'client api' )
         
-        self._client_server_options_panel = ClientGUICommon.StaticBox( self, 'options' )
+        self._client_api_options_panel = ClientGUICommon.StaticBox( self, 'options' )
         
-        if service_type == HC.CLIENT_API_SERVICE:
-            
-            name = 'client api'
-            default_port = 45869
-            
+        default_port = 45869
         
-        self._run_the_service = QW.QCheckBox( self._client_server_options_panel )
+        self._run_the_service = QW.QCheckBox( self._client_api_options_panel )
         
-        self._port = ClientGUICommon.BetterSpinBox( self._client_server_options_panel, min = 1, max = 65535 )
+        self._port = ClientGUICommon.BetterSpinBox( self._client_api_options_panel, min = 1, max = 65535 )
         
-        self._allow_non_local_connections = QW.QCheckBox( self._client_server_options_panel )
+        self._allow_non_local_connections = QW.QCheckBox( self._client_api_options_panel )
         self._allow_non_local_connections.setToolTip( ClientGUIFunctions.WrapToolTip( 'Allow other computers on the network to talk to use service. If unchecked, only localhost can talk to it. On Windows, the first time you start a local service that allows non-local connections, you will get the Windows firewall popup dialog when you ok the main services dialog.' ) )
         
-        self._use_https = QW.QCheckBox( self._client_server_options_panel )
+        self._use_https = QW.QCheckBox( self._client_api_options_panel )
         self._use_https.setToolTip( ClientGUIFunctions.WrapToolTip( 'Host the server using https instead of http. This uses a self-signed certificate, stored in your db folder, which is imperfect but better than straight http. Your software (e.g. web browser testing the Client API welcome page) may need to go through a manual \'approve this ssl certificate\' process before it can work. If you host your client on a real DNS domain and acquire your own signed certificate, you can replace the cert+key file pair with that.' ) )
         
-        self._support_cors = QW.QCheckBox( self._client_server_options_panel )
+        self._support_cors = QW.QCheckBox( self._client_api_options_panel )
         self._support_cors.setToolTip( ClientGUIFunctions.WrapToolTip( 'Have this server support Cross-Origin Resource Sharing, which allows web browsers to access it off other domains. Turn this on if you want to access this service through a web-based wrapper (e.g. a booru wrapper) hosted on another domain.' ) )
         
-        self._log_requests = QW.QCheckBox( self._client_server_options_panel )
+        self._log_requests = QW.QCheckBox( self._client_api_options_panel )
         self._log_requests.setToolTip( ClientGUIFunctions.WrapToolTip( 'Hydrus server services will write a brief anonymous line to the log for every request made, but for the client services this tends to be a bit spammy. You probably want this off unless you are testing something.' ) )
         
-        self._external_scheme_override = ClientGUICommon.NoneableTextCtrl( self._client_server_options_panel, 'https' )
-        self._external_host_override = ClientGUICommon.NoneableTextCtrl( self._client_server_options_panel, 'host.com' )
-        self._external_port_override = ClientGUICommon.NoneableTextCtrl( self._client_server_options_panel, '12345' )
-        
-        self._external_port_override.setToolTip( ClientGUIFunctions.WrapToolTip( 'Setting this to a non-none empty string will forego the \':\' in the URL.' ) )
-        
-        self._bandwidth_rules = ClientGUIBandwidth.BandwidthRulesCtrl( self._client_server_options_panel, dictionary[ 'bandwidth_rules' ] )
+        self._bandwidth_rules = ClientGUIBandwidth.BandwidthRulesCtrl( self._client_api_options_panel, dictionary[ 'bandwidth_rules' ] )
         
         #
         
@@ -1144,40 +1134,35 @@ class EditServiceClientServerSubPanel( ClientGUICommon.StaticBox ):
         self._support_cors.setChecked( dictionary[ 'support_cors' ] )
         self._log_requests.setChecked( dictionary[ 'log_requests' ] )
         
-        self._external_scheme_override.SetValue( dictionary[ 'external_scheme_override' ] )
-        self._external_host_override.SetValue( dictionary[ 'external_host_override' ] )
-        self._external_port_override.SetValue( dictionary[ 'external_port_override' ] )
-        
         #
+        
+        label = 'DO NOT HOST THE CLIENT API ON THE OPEN INTERNET'
+        label += '\n\n'
+        label += 'If you need to access it from a remote location, use a VPN service like tailscale to make it easy and secure.'
+        
+        st = ClientGUICommon.BetterStaticText( self._client_api_options_panel, label = label )
+        
+        st.setWordWrap( True )
+        st.setObjectName( 'HydrusWarning' )
+        st.setAlignment( QC.Qt.AlignmentFlag.AlignCenter )
+        
+        self._client_api_options_panel.Add( st, CC.FLAGS_EXPAND_PERPENDICULAR )
         
         rows = []
         
-        rows.append( ( 'run the {}?:'.format( name ), self._run_the_service ) )
+        rows.append( ( f'run the client api?:', self._run_the_service ) )
         rows.append( ( 'local port:', self._port ) )
         rows.append( ( 'allow non-local connections:', self._allow_non_local_connections ) )
         rows.append( ( 'use https', self._use_https ) )
         rows.append( ( 'support CORS headers', self._support_cors ) )
         rows.append( ( 'log requests', self._log_requests ) )
         
-        if False: # some old local booru gubbins--maybe delete?
-            
-            rows.append( ( 'scheme (http/https) override when copying external links', self._external_scheme_override ) )
-            rows.append( ( 'host override when copying external links', self._external_host_override ) )
-            rows.append( ( 'port override when copying external links', self._external_port_override ) )
-            
-        else:
-            
-            self._external_scheme_override.hide()
-            self._external_host_override.hide()
-            self._external_port_override.hide()
-            
-        
         gridbox = ClientGUICommon.WrapInGrid( self, rows )
         
-        self._client_server_options_panel.Add( gridbox, CC.FLAGS_EXPAND_SIZER_PERPENDICULAR )
-        self._client_server_options_panel.Add( self._bandwidth_rules, CC.FLAGS_EXPAND_BOTH_WAYS )
+        self._client_api_options_panel.Add( gridbox, CC.FLAGS_EXPAND_SIZER_PERPENDICULAR )
+        self._client_api_options_panel.Add( self._bandwidth_rules, CC.FLAGS_EXPAND_BOTH_WAYS )
         
-        self.Add( self._client_server_options_panel, CC.FLAGS_EXPAND_BOTH_WAYS )
+        self.Add( self._client_api_options_panel, CC.FLAGS_EXPAND_BOTH_WAYS )
         
         self._allow_non_local_connections.clicked.connect( self._UpdateControls )
         self._run_the_service.clicked.connect( self._UpdateControls )
@@ -1194,9 +1179,6 @@ class EditServiceClientServerSubPanel( ClientGUICommon.StaticBox ):
         self._use_https.setEnabled( service_running )
         self._support_cors.setEnabled( service_running )
         self._log_requests.setEnabled( service_running )
-        self._external_scheme_override.setEnabled( service_running )
-        self._external_host_override.setEnabled( service_running )
-        self._external_port_override.setEnabled( service_running )
         
     
     def GetValue( self ):
@@ -1218,9 +1200,6 @@ class EditServiceClientServerSubPanel( ClientGUICommon.StaticBox ):
         dictionary_part[ 'use_https' ] = self._use_https.isChecked()
         dictionary_part[ 'support_cors' ] = self._support_cors.isChecked()
         dictionary_part[ 'log_requests' ] = self._log_requests.isChecked()
-        dictionary_part[ 'external_scheme_override' ] = self._external_scheme_override.GetValue()
-        dictionary_part[ 'external_host_override' ] = self._external_host_override.GetValue()
-        dictionary_part[ 'external_port_override' ] = self._external_port_override.GetValue()
         dictionary_part[ 'bandwidth_rules' ] = self._bandwidth_rules.GetValue()
         
         return dictionary_part
