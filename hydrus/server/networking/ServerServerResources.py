@@ -97,7 +97,7 @@ class HydrusResourceHydrusNetwork( HydrusServerResources.HydrusResource ):
                 
             else:
                 
-                ( os_file_handle, temp_path ) = HydrusTemp.GetTempPath( 'file_upload' )
+                ( os_file_handle, temp_path ) = HydrusTemp.GetTempPath( 'file_repo_upload' )
                 
                 request.temp_file_info = ( os_file_handle, temp_path )
                 

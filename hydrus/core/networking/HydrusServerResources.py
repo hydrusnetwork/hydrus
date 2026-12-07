@@ -360,8 +360,6 @@ class HydrusResource( Resource ):
     
     def _callbackRenderResponseContext( self, request: HydrusServerRequest.HydrusRequest ):
         
-        self._CleanUpTempFile( request )
-        
         if request.channel is None:
             
             # Connection was lost, it seems.
@@ -657,15 +655,6 @@ class HydrusResource( Resource ):
             if isinstance( e, HydrusExceptions.DBException ):
                 
                 e = e.db_e # could well be a DataException, which we want to promote
-                
-            
-            try:
-                
-                self._CleanUpTempFile( request )
-                
-            except Exception as e:
-                
-                pass
                 
             
             error_summary = str( e )
@@ -1000,18 +989,6 @@ class HydrusResource( Resource ):
     def _threadDoPOSTJob( self, request: HydrusServerRequest.HydrusRequest ):
         
         raise HydrusExceptions.NotFoundException( 'This service does not support that request!' )
-        
-    
-    def _CleanUpTempFile( self, request: HydrusServerRequest.HydrusRequest ):
-        
-        if hasattr( request, 'temp_file_info' ):
-            
-            ( os_file_handle, temp_path ) = request.temp_file_info
-            
-            HydrusTemp.CleanUpTempPath( os_file_handle, temp_path )
-            
-            del request.temp_file_info
-            
         
     
     def render_GET( self, request: HydrusServerRequest.HydrusRequest ):

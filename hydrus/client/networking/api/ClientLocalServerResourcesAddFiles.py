@@ -42,7 +42,7 @@ class HydrusResourceClientAPIRestrictedAddFilesAddFile( HydrusResourceClientAPIR
         path = None
         delete_after_successful_import = False
         
-        if not hasattr( request, 'temp_file_info' ):
+        if request.temp_file_info is None:
             
             # ok the caller has not sent us a file in the POST content, we have a 'path'
             
@@ -305,7 +305,7 @@ class HydrusResourceClientAPIRestrictedAddFilesGenerateHashes( HydrusResourceCli
     
     def _threadDoPOSTJob( self, request: HydrusServerRequest.HydrusRequest ):
         
-        if not hasattr( request, 'temp_file_info' ):
+        if request.temp_file_info is None:
             
             path = request.parsed_request_args.GetValue( 'path', str )
             

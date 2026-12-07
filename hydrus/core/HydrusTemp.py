@@ -9,6 +9,7 @@ from hydrus.core import HydrusPaths
 from hydrus.core import HydrusTime
 
 TEMP_PATH_LOCK = threading.Lock()
+IN_USE_TEMP_HANDLES_AND_PATHS = set()
 IN_USE_TEMP_PATHS = set()
 
 def CleanUpTempPath( os_file_handle, temp_path ):
@@ -19,17 +20,20 @@ def CleanUpTempPath( os_file_handle, temp_path ):
         
     except OSError:
         
-        try:
+        HydrusData.Print( f'Could not immediately close the temporary file {temp_path}; deferring.' )
+        
+        with TEMP_PATH_LOCK:
             
-            os.close( os_file_handle )
-            
-        except OSError:
-            
-            HydrusData.Print( 'Could not close the temporary file ' + temp_path )
-            
-            return
+            IN_USE_TEMP_HANDLES_AND_PATHS.add( ( HydrusTime.GetNow(), os_file_handle, temp_path ) )
             
         
+        return
+        
+    
+    CleanUpTempPathDeleteTheClosedPath( temp_path )
+    
+
+def CleanUpTempPathDeleteTheClosedPath( temp_path, we_have_the_lock = False ):
     
     try:
         
@@ -43,11 +47,20 @@ def CleanUpTempPath( os_file_handle, temp_path ):
         
         os.remove( temp_path )
         
-    except OSError:
+    except OSError as e:
         
-        with TEMP_PATH_LOCK:
+        HydrusData.Print( f'Could not immediately delete the temporary file {temp_path} ({e}); deferring.' )
+        
+        if we_have_the_lock:
             
             IN_USE_TEMP_PATHS.add( ( HydrusTime.GetNow(), temp_path ) )
+            
+        else:
+            
+            with TEMP_PATH_LOCK:
+                
+                IN_USE_TEMP_PATHS.add( ( HydrusTime.GetNow(), temp_path ) )
+                
             
         
     
@@ -55,6 +68,36 @@ def CleanUpTempPath( os_file_handle, temp_path ):
 def CleanUpOldTempPaths():
     
     with TEMP_PATH_LOCK:
+        
+        data = list( IN_USE_TEMP_HANDLES_AND_PATHS )
+        
+        for row in data:
+            
+            ( time_failed, os_file_handle, temp_path ) = row
+            
+            if HydrusTime.TimeHasPassed( time_failed + 60 ):
+                
+                try:
+                    
+                    os.close( os_file_handle )
+                    
+                except OSError as e:
+                    
+                    if HydrusTime.TimeHasPassed( time_failed + 1200 ):
+                        
+                        HydrusData.Print( f'After multiple attempts, could not close the temporary file {temp_path} ({e}); giving up!' )
+                        
+                        IN_USE_TEMP_HANDLES_AND_PATHS.discard( row )
+                        
+                    
+                    continue
+                    
+                
+                IN_USE_TEMP_HANDLES_AND_PATHS.discard( row )
+                
+                CleanUpTempPathDeleteTheClosedPath( temp_path, we_have_the_lock = True )
+                
+            
         
         data = list( IN_USE_TEMP_PATHS )
         
@@ -70,13 +113,19 @@ def CleanUpOldTempPaths():
                     
                     IN_USE_TEMP_PATHS.discard( row )
                     
-                except OSError:
+                except OSError as e:
                     
                     if HydrusTime.TimeHasPassed( time_failed + 1200 ):
+                        
+                        HydrusData.Print( f'After multiple attempts, could not delete the temporary file {temp_path} ({e}); giving up!' )
                         
                         IN_USE_TEMP_PATHS.discard( row )
                         
                     
+                    continue
+                    
+                
+                IN_USE_TEMP_PATHS.discard( row )
                 
             
         

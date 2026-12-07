@@ -2,6 +2,7 @@ from twisted.web.server import Request
 
 from hydrus.core import HydrusConstants as HC
 from hydrus.core import HydrusData
+from hydrus.core import HydrusTemp
 from hydrus.core import HydrusTime
 from hydrus.core.networking import HydrusNetworkVariableHandling
 
@@ -22,6 +23,20 @@ class HydrusRequest( Request ):
         
         self.profile_result = None
         
+        self.temp_file_info: tuple[ int, str ] | None = None
+        
+    
+    def __del__( self ):
+        
+        if self.temp_file_info is not None:
+            
+            ( os_file_handle, temp_path ) = self.temp_file_info
+            
+            HydrusTemp.CleanUpTempPath( os_file_handle, temp_path )
+            
+            self.temp_file_info = None
+            
+        
     
     def IsGET( self ):
         
@@ -33,6 +48,7 @@ class HydrusRequest( Request ):
         return self.method == b'POST'
         
     
+
 class HydrusRequestLogging( HydrusRequest ):
     
     def finish( self ):
