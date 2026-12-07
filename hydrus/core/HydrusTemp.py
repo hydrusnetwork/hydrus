@@ -185,6 +185,8 @@ def GetSubTempDir( prefix = '' ):
     return tempfile.mkdtemp( prefix = prefix, dir = hydrus_temp_dir )
     
 
+# TODO: Chase up all calls of this and replace with a wrapper object that can do cleaner cleanup and 'when I was spawned' stuff for maintenance
+# no more passing around a tuple[ int, str ]
 def GetTempPath( prefix: str, suffix = '', dir = None ):
     
     if dir is None:
