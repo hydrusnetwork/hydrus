@@ -4,7 +4,7 @@ title: Client API
 
 # Client API
 
-The hydrus client has API so you can access many of its functions with external programs.
+The hydrus client has an API so you can access many of its functions with external programs. Like the rest of hydrus, it is a mish-mash of ideas, a little rickety in places, and sometimes not user friendly.
 
 ## Enabling the API
 
@@ -14,9 +14,9 @@ The Client API should start immediately. It will only be active while the client
 
 [`http://127.0.0.1:45869`](http://127.0.0.1:45869)
 
-You should get a welcome page. By default, the Client API is HTTP, which means it is ok for communication on the same computer or across your home network (e.g. your computer's web browser talking to your computer's hydrus), but not secure for transmission across the internet (e.g. your phone to your home computer). You can turn on HTTPS, but due to technical complexities it will give itself a self-signed 'certificate', so the security is good but imperfect, and whatever is talking to it (e.g. your web browser looking at [https://127.0.0.1:45869](https://127.0.0.1:45869)) may need to add an exception.
+You should get a welcome page. By default, the Client API is HTTP, which means it is ok for communication on the same computer or across your home network (e.g. your computer's web browser talking to your computer's hydrus), but not secure for open transmission across the internet (e.g. your phone to your home computer). You can turn on HTTPS, but due to technical complexities it will give itself a self-signed 'certificate', so the security is good but imperfect, and whatever is talking to it (e.g. your web browser looking at [https://127.0.0.1:45869](https://127.0.0.1:45869)) may need to add an exception. If you understand the technical issues involved, you can replace the client.crt and client.key files in your 'db' directory with your own files and HTTPS hydrus should host with those.
 
-The Client API is still experimental and sometimes not user friendly. If you want to talk to your home computer across the internet, you will need to think carefully about the solution. I recommend setting up a service like tailscale, which wraps the whole thing in another layer of security and avoids hassles with https certificates and domains and so on. You can even keep the Client API only responding to local connections and use something like ssh forwarding to make it all work. Plan what will work for you, and ask an AI for the technical help.
+If you want to talk to your home computer across the internet, you will need to think carefully about the solution. I recommend setting up a service like tailscale, which wraps the whole thing in another layer of security and avoids hassles with https certificates and domains and so on. You can even keep the Client API only responding to local connections and use something like ssh forwarding across your tailscale VPN to make it all work. Plan what will work for you, and ask an AI for the technical help.
 
 Once the API is running, go to its entry in _services->review_. Each external program trying to access the API will need its own access key, which is the familiar 64-character hexadecimal used in many places in hydrus. You can enter the details manually from the `services->review` window and then copy/paste the key to your external program, or the program may have the ability to request its own access while a mini-dialog launched from the _services->review_ panel waits to catch the request.
 
