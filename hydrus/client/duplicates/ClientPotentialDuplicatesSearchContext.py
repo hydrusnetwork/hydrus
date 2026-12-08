@@ -41,6 +41,8 @@ class PotentialDuplicateIdPairsAndDistances( object ):
     
     def __init__( self, potential_id_pairs_and_distances: collections.abc.Collection[ PotentialIdPairAndDistance ], sort_status = SORT_STATUS_UNKNOWN ):
         
+        # TODO: give this guy a lock and wrap our mapping calc and pending delete work into atomic parcels
+        
         self._potential_id_pairs_and_distances = list( potential_id_pairs_and_distances )
         
         self._media_ids_to_other_media_ids_to_distances = collections.defaultdict( dict )
@@ -56,7 +58,7 @@ class PotentialDuplicateIdPairsAndDistances( object ):
     
     def __len__( self ):
         
-        return len( self._potential_id_pairs_and_distances ) - len( self._pending_delete_pairs )
+        return max( len( self._potential_id_pairs_and_distances ) - len( self._pending_delete_pairs ), 0 )
         
     
     def _AddToMappingIfInitialised( self, rows ):
