@@ -7183,6 +7183,50 @@ class DB( HydrusDB.HydrusDB ):
                 
             
         
+        if version == 697:
+            
+            try:
+                
+                from hydrus.client.executables import ClientExecutableManager
+                
+                executable_manager: ClientExecutableManager.ExecutableManager = self.modules_serialisable.GetJSONDump( HydrusSerialisable.SERIALISABLE_TYPE_EXECUTABLE_MANAGER )
+                
+                callable_sockets = list( executable_manager.GetCallableSockets() )
+                
+                deserialisation_context = HydrusSerialisable.DeserialisationContext( False, { HydrusSerialisable.SERIALISABLE_TYPE_EXECUTABLE_CALLABLE_SOCKET } )
+                
+                new_callable_socket = HydrusSerialisable.CreateFromString(
+                    '[156, "gallery-dl md5 lookup example", 2, ["685178075a285e9af7f60fc0f600d71f80d3c67f82932a6707188cf16cc973bb", 4, [157, 3, ["gallery-dl", ["-J", "https://safebooru.org/index.php?page=post&s=list&tags=md5%3a||||md5||||"], [26, 3, [[2, [159, 1, [7, "||||md5||||", [84, 1, [26, 3, []]]]]]]], 15, false, 1, "stdout", "utf-8", 1, "stdout"]], [58, "response parser", 3, ["response parser", "7a32be378160084c48fb76acb3cfb37177da322239ca344431f0bec52bc8a677", [55, 2, [[], "example string"]], [26, 3, []], [26, 3, [[2, [30, 7, ["file url of first result", 7, [31, 4, [[[2, 0], [2, 1], [0, [51, 1, [0, "file_url", null, null, "file_url"]]]], 0, "", [84, 1, [26, 3, []]]]], [7, 50]]]], [2, [30, 7, ["get tags of first result", 0, [31, 4, [[[2, 0], [2, 1], [0, [51, 1, [0, "tags", null, null, "tags"]]]], 0, "", [84, 1, [26, 3, [[2, [83, 2, [" ", null]]]]]]]], null]]], [2, [30, 7, ["get tags of first result (list)", 0, [31, 4, [[[2, 0], [2, 1], [0, [51, 1, [0, "tags", null, null, "tags"]]], [1, null]], 0, "", [84, 1, [26, 3, []]]]], null]]], [2, [30, 7, ["md5 of first result", 15, [31, 4, [[[2, 0], [2, 1], [0, [51, 1, [0, "md5", null, null, "md5"]]]], 0, "", [84, 1, [26, 3, []]]]], ["md5", "hex"]]]], [2, [30, 7, ["source url of first result", 7, [31, 4, [[[2, 0], [2, 1], [0, [51, 1, [0, "source", null, null, "source"]]]], 0, "", [84, 1, [26, 3, []]]]], [8, 50]]]]]], [], {}]]]]',
+                    deserialisation_context,
+                )
+                
+                new_callable_sockets = [ new_callable_socket ]
+                
+                existing_names = { c.GetName() for c in callable_sockets }
+                
+                for callable_socket in new_callable_sockets:
+                    
+                    HydrusSerialisable.SetNonDupeName( callable_socket, existing_names )
+                    
+                    existing_names.add( callable_socket.GetName() )
+                    
+                    callable_sockets.append( callable_socket )
+                    
+                
+                executable_manager.SetCallableSockets( callable_sockets )
+                
+                self.modules_serialisable.SetJSONDump( executable_manager )
+                
+            except Exception as e:
+                
+                HydrusData.PrintException( e )
+                
+                message = 'Trying to update your callable executables failed! Please let hydrus dev know!'
+                
+                self.pub_initial_message( message )
+                
+            
+        
         #
         
         self._controller.frame_splash_status.SetTitleText( 'updated db to v{}'.format( HydrusNumbers.ToHumanInt( version + 1 ) ) )
