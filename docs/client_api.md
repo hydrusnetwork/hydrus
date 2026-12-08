@@ -56,6 +56,7 @@ _I do not make or contribute to these! I can guarantee nothing about them. Check
 
 ### Auto-taggers
 
+* [HyVis](https://github.com/DraconicDragon/HyVis): Auto-tagger using arbitrary HuggingFace models. Has a CLI and GUI.
 * [wd-e621-hydrus-tagger (new)](https://github.com/micnorian14/wd-e621-hydrus-tagger): Newer fork of an AI tagger project for hydrus.
 * [wd-e621-hydrus-tagger](https://github.com/Garbevoir/wd-e621-hydrus-tagger): Old system that supports more AI tagging and models than DeepDanbooru.
 * [hydrus-dd](https://gitgud.io/koto/hydrus-dd): Old DeepDanbooru tagging for Hydrus.

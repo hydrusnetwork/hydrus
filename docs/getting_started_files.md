@@ -135,9 +135,10 @@ Easier solutions:
 
 Created by hydrus users:
 
+- [StashDDL](https://github.com/CuddleBear92/StashDDL) - (Launched 2026-12) A downloader manager that can plug into multiple sites and send the files and metadata to hydrus as well.
 - [IDHAN](https://github.com/KJNeko/IDHAN) - (In testing 2026-08) A high-performance hydrus-like media manager server with a web UI. Very sophisticated.
-- [Naiad](https://github.com/scoopscoop/naiad-net) - (Recently launched 2026-08) A hydrus-like media manager with its own PTR-style tag-sharing solution.
-- [refr](https://github.com/therandomlance/refr) - (Recently launched 2026-08) An Immich-like with a focus on managing art reference images.
+- [Naiad](https://github.com/scoopscoop/naiad-net) - (Launched 2026-08) A hydrus-like media manager with its own PTR-style tag-sharing solution.
+- [refr](https://github.com/therandomlance/refr) - (Launched 2026-08) An Immich-like with a focus on managing art reference images.
 
 ## File Limits
 
