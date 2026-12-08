@@ -8,6 +8,7 @@ from hydrus.core import HydrusData
 from hydrus.core import HydrusExceptions
 from hydrus.core import HydrusLists
 from hydrus.core import HydrusNumbers
+from hydrus.core import HydrusSerialisable
 from hydrus.core import HydrusTags
 from hydrus.core import HydrusTime
 
@@ -15,6 +16,7 @@ from hydrus.client import ClientApplicationCommand as CAC
 from hydrus.client import ClientConstants as CC
 from hydrus.client import ClientGlobals as CG
 from hydrus.client import ClientThreading
+from hydrus.client.executables import ClientExecutableActions
 from hydrus.client.gui import ClientGUIAsync
 from hydrus.client.gui import ClientGUIDialogsMessage
 from hydrus.client.gui import ClientGUIDialogsQuick
@@ -676,7 +678,7 @@ class RelatedTagsPanel( QW.QWidget ):
         
     
 
-class FileLookupScriptTagsPanel( QW.QWidget ):
+class ExternalLookupTagsPanel( QW.QWidget ):
     
     mouseActivationOccurred = QC.Signal()
     
@@ -688,9 +690,9 @@ class FileLookupScriptTagsPanel( QW.QWidget ):
         self._media = []
         self._last_fetched_tags = []
         
-        self._script_choice = ClientGUICommon.BetterChoice( self )
+        self._external_lookup_choice = ClientGUICommon.BetterChoice( self )
         
-        self._script_choice.setEnabled( False )
+        self._external_lookup_choice.setEnabled( False )
         
         self._have_fetched = False
         
@@ -706,7 +708,7 @@ class FileLookupScriptTagsPanel( QW.QWidget ):
         
         vbox = QP.VBoxLayout()
         
-        QP.AddToLayout( vbox, self._script_choice, CC.FLAGS_EXPAND_PERPENDICULAR )
+        QP.AddToLayout( vbox, self._external_lookup_choice, CC.FLAGS_EXPAND_PERPENDICULAR )
         QP.AddToLayout( vbox, self._fetch_button, CC.FLAGS_EXPAND_PERPENDICULAR )
         QP.AddToLayout( vbox, self._script_management, CC.FLAGS_EXPAND_PERPENDICULAR )
         QP.AddToLayout( vbox, self._add_all, CC.FLAGS_EXPAND_PERPENDICULAR )
@@ -723,37 +725,37 @@ class FileLookupScriptTagsPanel( QW.QWidget ):
     
     def _FetchScripts( self ):
         
+        # TODO: when you ditch lookup scripts this no longer needs to be async
         def do_it():
             
             def qt_code():
                 
-                script_names_to_scripts = { script.GetName() : script for script in scripts }
+                all_gubbins_to_show = list( CG.client_controller.new_options.GetTagSuggestionExecutableIdsAndNames() )
+                all_gubbins_to_show.extend( scripts )
                 
-                if len( script_names_to_scripts ) == 0:
+                if len( all_gubbins_to_show ) == 0:
                     
-                    self._script_choice.addItem( 'no lookup scripts in this client', None )
+                    self._external_lookup_choice.addItem( 'no lookups in this client!', None )
+                    self._external_lookup_choice.setEnabled( False )
+                    self._fetch_button.setEnabled( False )
                     
                 else:
                     
-                    for ( name, script ) in script_names_to_scripts.items():
+                    for item in all_gubbins_to_show:
                         
-                        self._script_choice.addItem( name, script )
-                        
-                    
-                    new_options = CG.client_controller.new_options
-                    
-                    favourite_file_lookup_script = new_options.GetNoneableString( 'favourite_file_lookup_script' )
-                    
-                    if favourite_file_lookup_script in script_names_to_scripts:
-                        
-                        self._script_choice.SetValue( script_names_to_scripts[ favourite_file_lookup_script ] )
-                        
-                    else:
-                        
-                        self._script_choice.setCurrentIndex( 0 )
+                        if isinstance( item, HydrusSerialisable.IdAndName ):
+                            
+                            self._external_lookup_choice.addItem( item.name, item )
+                            
+                        else:
+                            
+                            self._external_lookup_choice.addItem( item.GetName(), item )
+                            
                         
                     
-                    self._script_choice.setEnabled( True )
+                    self._external_lookup_choice.setCurrentIndex( 0 )
+                    
+                    self._external_lookup_choice.setEnabled( True )
                     self._fetch_button.setEnabled( True )
                     
                 
@@ -763,7 +765,7 @@ class FileLookupScriptTagsPanel( QW.QWidget ):
             CG.client_controller.CallAfterQtSafe( self, qt_code )
             
         
-        self._script_choice.setEnabled( False )
+        self._external_lookup_choice.setEnabled( False )
         self._fetch_button.setEnabled( False )
         
         CG.client_controller.CallToThread( do_it )
@@ -793,6 +795,25 @@ class FileLookupScriptTagsPanel( QW.QWidget ):
         
     
     def FetchTags( self ):
+        
+        item: ClientParsingLegacy.ParseRootFileLookup | HydrusSerialisable.IdAndName | None = self._external_lookup_choice.GetValue()
+        
+        if item is None:
+            
+            return
+            
+        
+        if isinstance( item, ClientParsingLegacy.ParseRootFileLookup ):
+            
+            self.FetchTagsLookupScript( item )
+            
+        else:
+            
+            self.FetchTagsExternalCall( item )
+            
+        
+    
+    def FetchTagsLookupScript( self, script: ClientParsingLegacy.ParseRootFileLookup ):
         
         def work_callable():
             
@@ -828,13 +849,6 @@ class FileLookupScriptTagsPanel( QW.QWidget ):
             self._fetch_button.setEnabled( True )
             
         
-        script: ClientParsingLegacy.ParseRootFileLookup | None = self._script_choice.GetValue()
-        
-        if script is None:
-            
-            return
-            
-        
         if script.UsesUserInput():
             
             message = 'Enter the custom input for the file lookup script.'
@@ -863,6 +877,60 @@ class FileLookupScriptTagsPanel( QW.QWidget ):
         job_status = ClientThreading.JobStatus( cancellable = True, stop_time = stop_time )
         
         self._script_management.SetJobStatus( job_status )
+        
+        job = ClientGUIAsync.AsyncQtJob( self, work_callable, publish_callable, errback_callable = errback_callable, ui_restoration_callable = ui_restoration_callable )
+        
+        job.start()
+        
+    
+    def FetchTagsExternalCall( self, id_and_name: HydrusSerialisable.IdAndName ):
+        
+        def work_callable():
+            
+            parsed_posts = ClientExecutableActions.GetMetadataForSingleFile( CG.client_controller.executable_manager, id_and_name, media_result )
+            
+            tags = list( HydrusLists.MassUnion( ( parsed_post.GetTags() for parsed_post in parsed_posts ) ) )
+            
+            tag_sort = ClientTagSorting.TagSort( ClientTagSorting.SORT_BY_HUMAN_TAG, sort_order = CC.SORT_ASC )
+            
+            ClientTagSorting.SortTags( tag_sort, tags )
+            
+            return tags
+            
+        
+        def publish_callable( tags ):
+            
+            self._SetTags( tags )
+            
+            self._have_fetched = True
+            
+        
+        def errback_callable( etype, value, tb ):
+            
+            message = 'Sorry, had trouble running that external call! Detailed error should be in the log! What I see:'
+            message += '\n\n'
+            message += f'{etype}: {value}'
+            
+            ClientGUIDialogsMessage.ShowWarning( self, message )
+            
+            HydrusData.PrintExceptionTuple( etype, value, tb, do_wait = False )
+            
+        
+        def ui_restoration_callable():
+            
+            self._fetch_button.setEnabled( True )
+            self._script_management.setEnabled( True )
+            
+        
+        self._fetch_button.setEnabled( False )
+        self._script_management.setEnabled( False )
+        self._SetTags( [] )
+        
+        ( m, ) = self._media
+        
+        media_result = m.GetMediaResult()
+        
+        # maybe we want some UI for this, including cancel tech?
         
         job = ClientGUIAsync.AsyncQtJob( self, work_callable, publish_callable, errback_callable = errback_callable, ui_restoration_callable = ui_restoration_callable )
         
@@ -949,15 +1017,18 @@ class SuggestedTagsPanel( QW.QWidget ):
             panels.append( ( 'related', self._related_tags ) )
             
         
-        self._file_lookup_script_tags = None
+        self._external_lookup_tags = None
         
-        if self._new_options.GetBoolean( 'show_file_lookup_script_tags' ) and handling_one_media:
+        # TODO: Update this when removing file_lookup_scripts
+        we_have_at_least_one_external_callable_to_show = True or len( self._new_options.GetTagSuggestionExecutableIdsAndNames() ) > 0
+        
+        if self._new_options.GetBoolean( 'show_file_lookup_script_tags' ) and handling_one_media and we_have_at_least_one_external_callable_to_show:
             
-            self._file_lookup_script_tags = FileLookupScriptTagsPanel( panel_parent, service_key, activate_callable )
+            self._external_lookup_tags = ExternalLookupTagsPanel( panel_parent, service_key, activate_callable )
             
-            self._file_lookup_script_tags.mouseActivationOccurred.connect( self.mouseActivationOccurred )
+            self._external_lookup_tags.mouseActivationOccurred.connect( self.mouseActivationOccurred )
             
-            panels.append( ( 'file lookup scripts', self._file_lookup_script_tags ) )
+            panels.append( ( 'external lookups', self._external_lookup_tags ) )
             
         
         self._recent_tags = None
@@ -986,7 +1057,7 @@ class SuggestedTagsPanel( QW.QWidget ):
                 'favourites' : self._favourite_tags,
                 'most used' : self._favourite_tags,
                 'related' : self._related_tags,
-                'file_lookup_scripts' : self._file_lookup_script_tags,
+                'file_lookup_scripts' : self._external_lookup_tags,
                 'recent' : self._recent_tags
             }
             
@@ -1048,9 +1119,9 @@ class SuggestedTagsPanel( QW.QWidget ):
             self._recent_tags.MediaUpdated()
             
         
-        if self._file_lookup_script_tags is not None:
+        if self._external_lookup_tags is not None:
             
-            self._file_lookup_script_tags.MediaUpdated()
+            self._external_lookup_tags.MediaUpdated()
             
         
         if self._related_tags is not None:
@@ -1089,9 +1160,9 @@ class SuggestedTagsPanel( QW.QWidget ):
             self._recent_tags.SetMedia( media )
             
         
-        if self._file_lookup_script_tags is not None:
+        if self._external_lookup_tags is not None:
             
-            self._file_lookup_script_tags.SetMedia( media )
+            self._external_lookup_tags.SetMedia( media )
             
         
         if self._related_tags is not None:
@@ -1120,7 +1191,7 @@ class SuggestedTagsPanel( QW.QWidget ):
             
         elif command == CAC.SIMPLE_SHOW_AND_FOCUS_MANAGE_TAGS_FILE_LOOKUP_SCRIPT_TAGS:
             
-            panel = self._file_lookup_script_tags
+            panel = self._external_lookup_tags
             
         elif command == CAC.SIMPLE_SHOW_AND_FOCUS_MANAGE_TAGS_RECENT_TAGS:
             

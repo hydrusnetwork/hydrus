@@ -1,3 +1,5 @@
+import collections
+
 from qtpy import QtWidgets as QW
 
 from hydrus.core import HydrusConstants as HC
@@ -8,6 +10,8 @@ from hydrus.core import HydrusTags
 
 from hydrus.client import ClientConstants as CC
 from hydrus.client import ClientGlobals as CG
+from hydrus.client.executables import ClientExecutableManager
+from hydrus.client.executables import ClientExecutablePipelines
 from hydrus.client.gui import ClientGUIDialogsMessage
 from hydrus.client.gui import ClientGUIDialogsQuick
 from hydrus.client.gui import ClientGUIFunctions
@@ -24,11 +28,12 @@ from hydrus.client.metadata import ClientTags
 
 class TagSuggestionsPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
     
-    def __init__( self, parent, new_options ):
+    def __init__( self, parent, new_options, executable_manager_callable: collections.abc.Callable[ [], ClientExecutableManager.ExecutableManager ] ):
         
         super().__init__( parent )
         
         self._new_options = new_options
+        self._executable_manager_callable = executable_manager_callable
         
         suggested_tags_panel = ClientGUICommon.StaticBox( self, 'suggested tags' )
         
@@ -137,25 +142,17 @@ class TagSuggestionsPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         #
         
-        suggested_tags_file_lookup_script_panel = QW.QWidget( suggest_tags_panel_notebook )
+        suggested_tags_external_lookups_panel = QW.QWidget( suggest_tags_panel_notebook )
         
-        self._show_file_lookup_script_tags = QW.QCheckBox( suggested_tags_file_lookup_script_panel )
+        self._show_file_lookup_script_tags = QW.QCheckBox( suggested_tags_external_lookups_panel )
         
-        self._favourite_file_lookup_script = ClientGUICommon.BetterChoice( suggested_tags_file_lookup_script_panel )
-        
-        script_names = sorted( CG.client_controller.Read( 'serialisable_names', HydrusSerialisable.SERIALISABLE_TYPE_PARSE_ROOT_FILE_LOOKUP ) )
-        
-        if len( script_names ) == 0:
-            
-            self._favourite_file_lookup_script.addItem( 'no file lookup scripts in this client', None )
-            
-        else:
-            
-            for name in script_names:
-                
-                self._favourite_file_lookup_script.addItem( name, name )
-                
-            
+        self._tag_suggestion_executable_ids_and_names = ClientGUIListBoxes.QueueListBox(
+            suggested_tags_external_lookups_panel,
+            6,
+            lambda id_and_name: id_and_name.name,
+            self._AddTagSuggestionExecutableIdAndName,
+            self._EditTagSuggestionExecutableIdAndName
+        )
         
         #
         
@@ -192,10 +189,12 @@ class TagSuggestionsPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         self._show_file_lookup_script_tags.setChecked( self._new_options.GetBoolean( 'show_file_lookup_script_tags' ) )
         
-        self._favourite_file_lookup_script.SetValue( self._new_options.GetNoneableString( 'favourite_file_lookup_script' ) )
-        
         self._num_recent_tags.SetValue( self._new_options.GetNoneableInteger( 'num_recent_tags' ) )
         self._num_recent_tags_in_quick_dialog.SetValue( self._new_options.GetNoneableInteger( 'num_recent_tags_in_quick_dialog' ) )
+        
+        tag_suggestion_executable_ids_and_names = self._new_options.GetTagSuggestionExecutableIdsAndNames()
+        
+        self._tag_suggestion_executable_ids_and_names.SetData( tag_suggestion_executable_ids_and_names )
         
         #
         
@@ -255,20 +254,24 @@ class TagSuggestionsPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         rows = []
         
-        rows.append( ( 'Show file lookup scripts on single-file manage tags windows: ', self._show_file_lookup_script_tags ) )
-        rows.append( ( 'Favourite file lookup script: ', self._favourite_file_lookup_script ) )
+        rows.append( ( 'Show "external lookups" on single-file "manage tags" windows: ', self._show_file_lookup_script_tags ) )
         
-        gridbox = ClientGUICommon.WrapInGrid( suggested_tags_file_lookup_script_panel, rows )
+        gridbox = ClientGUICommon.WrapInGrid( suggested_tags_external_lookups_panel, rows )
         
-        desc = 'This is an increasingly defunct system, do not expect miracles!'
+        desc = 'I am replacing "file lookup scripts" with the calls from "external programs". This system uses both for now, but on v700, file lookup scripts will disappear!'
+        desc += '\n\n'
+        desc += 'You can get tag suggestions from outside the program. This might be a call to something like calling "gallery-dl" for a remote md5-based URL lookup, or it could mean sending the file itself to a local AI tagger you have set up.'
+        desc += '\n\n'
+        desc += 'This page uses the "get metadata for single file" calls from the "external programs" page. Go there to edit what is available to add. If you rename calls there, the new labels will not update here until dialog ok. If you delete calls there, they will be removed from here on dialog ok. If you make big edits to your callables, it is best to ok the options dialog to lock them in and come back in here.'
+        
         st = ClientGUICommon.BetterStaticText( suggested_tags_related_panel, desc )
         st.setWordWrap( True )
         
         QP.AddToLayout( panel_vbox, st, CC.FLAGS_EXPAND_PERPENDICULAR )
         QP.AddToLayout( panel_vbox, gridbox, CC.FLAGS_EXPAND_SIZER_PERPENDICULAR )
-        panel_vbox.addStretch( 0 )
+        QP.AddToLayout( panel_vbox, self._tag_suggestion_executable_ids_and_names, CC.FLAGS_EXPAND_BOTH_WAYS )
         
-        suggested_tags_file_lookup_script_panel.setLayout( panel_vbox )
+        suggested_tags_external_lookups_panel.setLayout( panel_vbox )
         
         #
         
@@ -289,7 +292,7 @@ class TagSuggestionsPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         suggest_tags_panel_notebook.addTab( suggested_tags_favourites_panel, 'most used' )
         suggest_tags_panel_notebook.addTab( suggested_tags_related_panel, 'related' )
-        suggest_tags_panel_notebook.addTab( suggested_tags_file_lookup_script_panel, 'file lookup scripts' )
+        suggest_tags_panel_notebook.addTab( suggested_tags_external_lookups_panel, 'external lookups' )
         suggest_tags_panel_notebook.addTab( suggested_tags_recent_panel, 'recent' )
         
         #
@@ -388,6 +391,41 @@ class TagSuggestionsPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
                 list_ctrl.AddData( new_data, select_sort_and_scroll = True )
                 
             
+        
+    
+    def _AddTagSuggestionExecutableIdAndName( self ):
+        
+        choice_tuples = self._GetRemainingAvailableTagSuggestionChoicesTuples()
+        
+        return ClientGUIDialogsQuick.SelectFromListButtons( self, 'select call to add', choice_tuples, allow_insta_one_item_select = False )
+        
+    
+    def _EditTagSuggestionExecutableIdAndName( self, id_and_name: HydrusSerialisable.IdAndName ) -> HydrusSerialisable.IdAndName:
+        
+        choice_tuples = self._GetRemainingAvailableTagSuggestionChoicesTuples()
+        
+        return ClientGUIDialogsQuick.SelectFromListButtons( self, 'select call to add', choice_tuples, allow_insta_one_item_select = False )
+        
+    
+    def _GetRemainingAvailableTagSuggestionChoicesTuples( self ):
+        
+        executable_manager = self._executable_manager_callable()
+        
+        possible_executable_ids_and_names = executable_manager.GetIdsAndNamesOfType( ClientExecutablePipelines.EXECUTABLE_PIPELINE_TYPE_GET_SINGLE_FILE_METADATA )
+        
+        existing_ids_and_names = set( self._tag_suggestion_executable_ids_and_names.GetData() )
+        
+        choice_tuples = [ ( id_and_name.name, id_and_name, 'Select this call.' ) for id_and_name in possible_executable_ids_and_names if id_and_name not in existing_ids_and_names ]
+        
+        if len( choice_tuples ) == 0:
+            
+            message = f'You have added all the "{ClientExecutablePipelines.executable_pipeline_types_to_strs[ ClientExecutablePipelines.EXECUTABLE_PIPELINE_TYPE_GET_SINGLE_FILE_METADATA ]}" calls that are currently registered with the executable manager! Try going to the "external programs" panel to add more.'
+            
+            ClientGUIDialogsMessage.ShowInformation( self, message )
+            raise HydrusExceptions.CancelledException( message )
+            
+        
+        return choice_tuples
         
     
     def _CanDeleteResultTagSliceWeight( self ) -> bool:
@@ -551,7 +589,14 @@ class TagSuggestionsPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         self._new_options.SetRelatedTagsTagSliceWeights( related_tags_search_tag_slices_weight_percent, related_tags_result_tag_slices_weight_percent )
         
         self._new_options.SetBoolean( 'show_file_lookup_script_tags', self._show_file_lookup_script_tags.isChecked() )
-        self._new_options.SetNoneableString( 'favourite_file_lookup_script', self._favourite_file_lookup_script.GetValue() )
+        
+        executable_manager = self._executable_manager_callable()
+        
+        tag_suggestion_executable_ids_and_names = self._tag_suggestion_executable_ids_and_names.GetData()
+        
+        tag_suggestion_executable_ids_and_names = executable_manager.WashIdsAndNames( ClientExecutablePipelines.EXECUTABLE_PIPELINE_TYPE_GET_SINGLE_FILE_METADATA, tag_suggestion_executable_ids_and_names )
+        
+        self._new_options.SetTagSuggestionExecutableIdsAndNames( tag_suggestion_executable_ids_and_names )
         
         self._new_options.SetNoneableInteger( 'num_recent_tags', self._num_recent_tags.GetValue() )
         self._new_options.SetNoneableInteger( 'num_recent_tags_in_quick_dialog', self._num_recent_tags_in_quick_dialog.GetValue() )

@@ -75,6 +75,7 @@ class ManageOptionsPanel( ClientGUIScrolledPanels.ManagePanel ):
         self._listbook.AddPage( 'external programs', external_programs_panel )
         
         self._listbook.AddPage( 'open externally', OpenExternallyPanel.OpenExternallyPanel( self._listbook, external_programs_panel.GetExecutableManager ) )
+        self._listbook.AddPage( 'tag suggestions', TagSuggestionsPanel.TagSuggestionsPanel( self._listbook, self._new_options, external_programs_panel.GetExecutableManager ) )
         
         self._listbook.AddPage( 'audio', AudioPanel.AudioPanel( self._listbook, self._new_options ) )
         self._listbook.AddPage( 'command palette', CommandPalettePanel.CommandPalettePanel( self._listbook, self._new_options ) )
@@ -107,7 +108,6 @@ class ManageOptionsPanel( ClientGUIScrolledPanels.ManagePanel ):
         self._listbook.AddPage( 'tag editing', TagEditingPanel.TagEditingPanel( self._listbook, self._new_options ) )
         self._listbook.AddPage( 'tag presentation', TagPresentationPanel.TagPresentationPanel( self._listbook, self._new_options ) )
         self._listbook.AddPage( 'tag sort', TagSortPanel.TagSortPanel( self._listbook, self._new_options ) )
-        self._listbook.AddPage( 'tag suggestions', TagSuggestionsPanel.TagSuggestionsPanel( self._listbook, self._new_options ) )
         self._listbook.AddPage( 'tag autocomplete tabs', TagsPanel.TagsPanel( self._listbook, self._new_options ) )
         self._listbook.AddPage( 'thumbnails', ThumbnailsPanel.ThumbnailsPanel( self._listbook, self._new_options ) )
         
