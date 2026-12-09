@@ -1465,11 +1465,6 @@ class EditCallableSocketPanel( ClientGUIScrolledPanels.EditPanel ):
             
             s = ClientExecutablePipelines.executable_pipeline_types_to_strs[ pipeline_type ]
             
-            if pipeline_type == ClientExecutablePipelines.EXECUTABLE_PIPELINE_TYPE_GET_SINGLE_FILE_METADATA:
-                
-                s += ' (in testing!)'
-                
-            
             self._pipeline_type.addItem( s, pipeline_type )
             
         

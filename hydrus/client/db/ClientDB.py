@@ -7200,22 +7200,17 @@ class DB( HydrusDB.HydrusDB ):
                     deserialisation_context,
                 )
                 
-                new_callable_sockets = [ new_callable_socket ]
-                
                 existing_names = { c.GetName() for c in callable_sockets }
                 
-                for callable_socket in new_callable_sockets:
+                # I first did do non-dupe naming here and always added it, but actually let's do this to lean more idempotent
+                if new_callable_socket.GetName() not in existing_names:
                     
-                    HydrusSerialisable.SetNonDupeName( callable_socket, existing_names )
+                    callable_sockets.append( new_callable_socket )
                     
-                    existing_names.add( callable_socket.GetName() )
+                    executable_manager.SetCallableSockets( callable_sockets )
                     
-                    callable_sockets.append( callable_socket )
+                    self.modules_serialisable.SetJSONDump( executable_manager )
                     
-                
-                executable_manager.SetCallableSockets( callable_sockets )
-                
-                self.modules_serialisable.SetJSONDump( executable_manager )
                 
             except Exception as e:
                 

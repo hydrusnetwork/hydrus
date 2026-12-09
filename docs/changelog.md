@@ -7,6 +7,58 @@ title: Changelog
 !!! note
     This is the new changelog, only the most recent builds. For all versions, see the [old changelog](old_changelog.html).
 
+## [Version 698](https://github.com/hydrusnetwork/hydrus/releases/tag/v698)
+
+### misc
+
+* I think I fixed the scroll-tick desync issues on the new thumbgrid. on various resize on 'add media' events, the thumbgrid was forgetting to scroll one-thumb-height-per-tick (which in most OSes means three thumb heights per mouse wheel event). it now makes sure to reset the scroll height after every virtual size recalculation (issue #2130)
+* fixed a regression last week that broke importing cookies.txt in the 'review cookies' panel (issue #2132)
+* if a client discovers that one of its file subfolders is missing while running (an example would be a USB device disconnecting), this now triggers the 'handle critical drive error' code that occurs when you run out of disk space or a file copy fails
+* the 'critical drive error' handling now pauses file maintenance and deferred physical file deletes
+* you can now set up to 36525 days (~100 years) in a non-limited time widget (e.g. checker options)
+* fixed right-clicking on URLs in file log or search log lists when the URLs point to API/Redirect URLs that have no URL Class or otherwise cause some normalisation error. now, the menu says it can't determine the 'actual' URL to be fetched and states the error
+* added some info to the Client API help about tailscale and did some general updates to the text. tailscale is a nice practical solution to reaching across the internet to talk to your home computer
+* when making file uploads to the client api or server, the associated temp file attached to the request is cleaned up more reliably, regardless of errors
+* if a temp file handle cannot be _closed_, this is now caught better and the job re-attempted later
+* if a temp file cannot be closed/deleted, the deferred system now prints more information to the log about what is going on, including when it abandons the attempt (after 20 minutes, which usually means 3-4 failures)
+
+### executable manager and file lookup scripts
+
+* the executable manager can now do most of what file lookup scripts do, so I am finally starting to retire this old system. if you use file lookup scripts, please read this carefully
+* the 'file lookup scripts' section of `options->tag suggestions` and in the 'manage tags' dialog itself is renamed to 'external lookups'. the options UI now allows you to select which of your 'get metadata for single file' executable call definitions you want to show in 'manage tags'. these executable calls are like the 'open file externally' ones, except they will read tags back from the exe call
+* lookup scripts do not die today. for the next four versions, I will display a combined list of both your external program calls that fetch single file metadata and file lookup scripts. after this, for v702, the list will only show external program calls. 'edit file lookup scripts' will remain for thirteen weeks, until v715, to help any additional transition time you need. on v715, I will save any remaining scripts to your db dir for posterity and otherwise delete the entire old system
+* if you use file lookup scripts, you must plan a migration
+* wrote a 'gallery-dl md5 lookup example' executable call for the executable defaults as an example replacement. this example is in the defaults for new users, and every existing user will get it too in case they want to check it out. if you can figure out a search URL that takes an md5 and cookies/API credentials/whatever such that gallery-dl will deliver nice JSON with 'gallery-dl -J', you can duplicate this pattern and swap in your URL template and now have easy tag lookup for that site. for other situations, a simple 'curl' job may suffice, or a small script that catches the file path from hydrus and POSTs it where you need and feeds the response back to hydrus in easily parsed JSON
+* the 'favourite' lookup script option is retired
+* this thing has no feedback UI right now and no way to cancel a job that is taking too long. let me know how your IRL situations go; I'll make sure to hook them into the existing status panel with status text and a stop button to handle the 0.2% of situations that take 30+ seconds, and one user has already told me they use the 'link' button of file lookup scripts, so I'll figure out some URL tech here too of various sorts
+* this also sorts tags in human a-z order, like the file lookup script system does. if you want to preserve tag sort from the call, let me know and we'll figure out some options
+
+### user projects
+
+* added a link to https://github.com/DraconicDragon/HyVis to the Client API help. This is a new auto-tagger that uses arbitrary HuggingFace models to tag. it has a CLI and a GUI
+* added a link to https://github.com/CuddleBear92/StashDDL to the 'other software' help. This is a downloader manager that plugs into several sites and can import the results and metadata into hydrus
+
+### boring cleanup
+
+* fixed a missing guard in the new deferred pair-delete system in potential pair search (issue #2133)
+* the checkbox lists across the program have had a cleanup pass. also, any time a list reaches 4 or more checkboxes, most will automatically get 'check all/none' buttons at the bottom. let me know if this works out stupid anywhere
+* rewrote the ancient checkbox list in the 'review accounts' admin panel for a server
+* removed some ancient and long-hidden 'external URL generation override' settings from the Client API edit panel. this was all old local booru stuff I think, no longer used in any case
+* improved deserialisation whitelist error messages and how the 'what is this object?' debug UI handles them
+
+### bunch of boring db refactoring
+
+* moved 'force filetype' out of the main db and to media results module
+* moved all the higher level tag cache maintenance routines (like 'regen the whole storage cache for x service', about 1400 lines total) from the main db to a new 'tag cache maintenance' module
+* renamed `ClientDBFilesSearch` to `ClientDBFilesQuery` to match the objects involved and moved the tag-specific module (~800 lines) to a new `ClientDBFilesQueryTags`
+* spun out the ratings search code to a new `ClientDBFilesQueryRatings` module
+* moved some little methods ouf of the main db to subsidiary modules
+* misc db refactoring
+
+* boring executable manager
+* fleshed out and wired up a bunch of the single file metadata pipeline
+* calls that are supposed to parse their responses now do so and update the response object with the parsed 'posts'
+
 ## [Version 697](https://github.com/hydrusnetwork/hydrus/releases/tag/v697)
 
 ### misc
@@ -380,46 +432,3 @@ title: Changelog
 * the 'is this file in use by another process?' test now checks in with `flock` in non-Windows systems. it'll try to open a read on the file and grab an exclusive lock; if either fail, it says no. if this flock test causes permission issues in your storage setup, it _should_ still work while spitting info to log; you can turn it off completely with a new checkbox in `options->files and trash`
 * fixed disappearing system tray icons on 'hide to system tray' on OSes with a Window Manager that needs a full QWidget for the system tray icon. thanks to the reporting user for figuring this out! (issue #2091)
 * fixed the 'move left/right one tab/service page' and 'move to previous/next media' shortcut actions not being listed as choosable action types in the autocomplete shortcut set! (issue #2087)
-
-## [Version 688](https://github.com/hydrusnetwork/hydrus/releases/tag/v688)
-
-### run external program on import
-
-* when importing files, there is a new 'external programs import options'. it allows you to run a 'send single file' call every time a file imports with a result of 'successful (and new)', 'successful (already in db)', or both. if you are building a secondary database of your hydrus files, let's say some special duplicate or search data, you can now auto-populate this guy with your new imports
-* when the import options panels are in simple mode, this new options type appears in global, local hard drive import, import folders, and specific import options. I expect most people who use this will want it for either a specific import folder or for everything
-
-### exe manager misc
-
-* I added a first draft of an 'executable manager' help page to https://hydrusnetwork.github.io/hydrus/external_programs.html . the options page now links to this
-* the 'open externally (single file)' and 'open URL (single URL)' executable types are renamed to 'send single file' and 'send single URL'
-* the 'default programs' options page is renamed back to 'open externally'
-* if you import an local process call with any of: exe path longer than 256 characters; more than 16 parameters; or more than 1024 characters of parameters, then the import routine tells you about the weirdness, showing what is weird, and asks if you are yes/no ok to add it
-
-### import options
-
-* the `options->import options` panel now shows your favourites/presets in a new list. this is the stuff normally tucked into the 'star' button, just exposed better. it is all synced with the star button, so changes show up immediately
-* the box-panels holding the three lists are now also collapsible, if you need more space
-* added some simple texts to the boxes and tweaked some labels here. 'favourites' are now generally called 'favourites/presets'
-* fixed the default/url class 'paste custom' menu option to actually boot the customise panel, rather than just doing a paste-merge
-* the 'Pasted!' micro-notifications in the options panel no longer appear when the paste action is cancelled
-
-### misc
-
-* added `--non_interactive_update` launch switch, which makes the client auto-choose the recommended default choice if the update routine wants to ask the user a yes/no question. if you do headless/absent updates, let me know if this is sufficient
-* the splash screen now prefers to use an svg, and I have drawn an svg for it to use. it looks like the old png. feel free to create your own `db_dir/static/hydrus_splash.svg`  (or .png) file and that will be used instead. it renders at 144x196, the size of the old png, but maybe we can adjust a little now we have the tech
-* fixed a small blank box that was appearing in some stylesheets in the 'external call' box of the new exe manager UI
-* fixed thumbnail redraw in the new thumbnail rendering tech when you change stylesheets or flip darkmode or change blurhash rendering
-* fixed thumbnail redraw in the new thumbnail rendering tech when you change thumb border or margin
-* yes/no dialogs (and some other 'quick' dialogs) now max out at ~48 lines of text height. they get a scrolling panel and everything, but if these guys want to dump a gigantic list or error traceback or something, they'll stop being a giant column
-* all file imports will now assign 'ignored' status to a file that is 'already in db' but for which the file filtering options would deny (let's say you have an import folder set up to not get any pngs). previously, these files were set as 'already in db', before the file filtering checks had a chance to make a judgment, and since the file was therefore considered 'successful', additional metadata like tags could be applied even though the file would have been ignored otherwise. it will now be set as 'ignored' and no metadata added
-* if you have multiple since/before time predicates of a particular type in a search (e.g. 'imported since two weeks ago' and 'imported since one week ago'), the search is now careful to select the most restrictive of those, satisfying both. previously it pseudorandomly selected one to use (issue #2089)
-* fixed the 'x files were not in client' error label when you try to copy some non-sha256 hashes and not all of them can be found. it was counting wrong before and just saying the total selection size
-* fixed right-clicking on files with unknown filetype (the new open-with executable stuff wasn't handling it correct)
-* if the deferred physical delete system encounters a file with seemingly no file info, the system now stops deferred physical delete for that boot and gives the user a note that they should regen their local hashes cache. this symptom seems to be a knock-on from a desynced hash cache
-
-### boring stuff
-
-* refactored some 'manage options' stuff so it is less coupled to the dialog
-* the favourite tags list is now only refreshed across your autocomplete dropdowns if it actually changes on an options ok
-* some custom-colour widgets now only redraw themselves if darkmode actually flips on options ok
-* fixed a mermaid chart in the 'virtual memory in linux' help
