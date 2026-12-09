@@ -15,7 +15,6 @@ from hydrus.core import HydrusExceptions
 from hydrus.core import HydrusGlobals as HG
 from hydrus.core import HydrusProfiling
 from hydrus.core import HydrusSerialisable
-from hydrus.core import HydrusTemp
 from hydrus.core.networking import HydrusServerRequest
 
 def GetServerSummaryTexts( service ):
