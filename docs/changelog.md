@@ -35,7 +35,7 @@ title: Changelog
 
 ### user projects
 
-* added a link to https://github.com/DraconicDragon/HyVis to the Client API help. This is a new auto-tagger that uses arbitrary HuggingFace models to tag. it has a CLI and a GUI
+* added a link to https://github.com/DraconicDragon/HyVis to the Client API help. This is a new auto-tagger that uses a variety of HuggingFace models to tag. it has a CLI and a GUI
 * added a link to https://github.com/CuddleBear92/StashDDL to the 'other software' help. This is a downloader manager that plugs into several sites and can import the results and metadata into hydrus
 
 ### boring cleanup
@@ -55,7 +55,8 @@ title: Changelog
 * moved some little methods ouf of the main db to subsidiary modules
 * misc db refactoring
 
-* boring executable manager
+### boring executable manager
+
 * fleshed out and wired up a bunch of the single file metadata pipeline
 * calls that are supposed to parse their responses now do so and update the response object with the parsed 'posts'
 
