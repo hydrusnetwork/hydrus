@@ -35,6 +35,50 @@
             <h1 id="changelog"><a href="#changelog">changelog</a></h1>
             <ul>
                 <li>
+                    <h2 id="version_698"><a href="#version_698">version 698</a></h2>
+                    <ul>
+                        <li><h3>misc</h3></li>
+                        <li>I think I fixed the scroll-tick desync issues on the new thumbgrid. on various resize on 'add media' events, the thumbgrid was forgetting to scroll one-thumb-height-per-tick (which in most OSes means three thumb heights per mouse wheel event). it now makes sure to reset the scroll height after every virtual size recalculation (issue #2130)</li>
+                        <li>fixed a regression last week that broke importing cookies.txt in the 'review cookies' panel (issue #2132)</li>
+                        <li>if a client discovers that one of its file subfolders is missing while running (an example would be a USB device disconnecting), this now triggers the 'handle critical drive error' code that occurs when you run out of disk space or a file copy fails</li>
+                        <li>the 'critical drive error' handling now pauses file maintenance and deferred physical file deletes</li>
+                        <li>you can now set up to 36525 days (~100 years) in a non-limited time widget (e.g. checker options)</li>
+                        <li>fixed right-clicking on URLs in file log or search log lists when the URLs point to API/Redirect URLs that have no URL Class or otherwise cause some normalisation error. now, the menu says it can't determine the 'actual' URL to be fetched and states the error</li>
+                        <li>added some info to the Client API help about tailscale and did some general updates to the text. tailscale is a nice practical solution to reaching across the internet to talk to your home computer</li>
+                        <li>when making file uploads to the client api or server, the associated temp file attached to the request is cleaned up more reliably, regardless of errors</li>
+                        <li>if a temp file handle cannot be _closed_, this is now caught better and the job re-attempted later</li>
+                        <li>if a temp file cannot be closed/deleted, the deferred system now prints more information to the log about what is going on, including when it abandons the attempt (after 20 minutes, which usually means 3-4 failures)</li>
+                        <li><h3>executable manager and file lookup scripts</h3></li>
+                        <li>the executable manager can now do most of what file lookup scripts do, so I am finally starting to retire this old system. if you use file lookup scripts, please read this carefully</li>
+                        <li>the 'file lookup scripts' section of `options-&gt;tag suggestions` and in the 'manage tags' dialog itself is renamed to 'external lookups'. the options UI now allows you to select which of your 'get metadata for single file' executable call definitions you want to show in 'manage tags'. these executable calls are like the 'open file externally' ones, except they will read tags back from the exe call</li>
+                        <li>lookup scripts do not die today. for the next four versions, I will display a combined list of both your external program calls that fetch single file metadata and file lookup scripts. after this, for v702, the list will only show external program calls. 'edit file lookup scripts' will remain for thirteen weeks, until v715, to help any additional transition time you need. on v715, I will save any remaining scripts to your db dir for posterity and otherwise delete the entire old system</li>
+                        <li>if you use file lookup scripts, you must plan a migration</li>
+                        <li>wrote a 'gallery-dl md5 lookup example' executable call for the executable defaults as an example replacement. this example is in the defaults for new users, and every existing user will get it too in case they want to check it out. if you can figure out a search URL that takes an md5 and cookies/API credentials/whatever such that gallery-dl will deliver nice JSON with 'gallery-dl -J', you can duplicate this pattern and swap in your URL template and now have easy tag lookup for that site. for other situations, a simple 'curl' job may suffice, or a small script that catches the file path from hydrus and POSTs it where you need and feeds the response back to hydrus in easily parsed JSON</li>
+                        <li>the 'favourite' lookup script option is retired</li>
+                        <li>this thing has no feedback UI right now and no way to cancel a job that is taking too long. let me know how your IRL situations go; I'll make sure to hook them into the existing status panel with status text and a stop button to handle the 0.2% of situations that take 30+ seconds, and one user has already told me they use the 'link' button of file lookup scripts, so I'll figure out some URL tech here too of various sorts</li>
+                        <li>this also sorts tags in human a-z order, like the file lookup script system does. if you want to preserve tag sort from the call, let me know and we'll figure out some options</li>
+                        <li><h3>user projects</h3></li>
+                        <li>added a link to https://github.com/DraconicDragon/HyVis to the Client API help. This is a new auto-tagger that uses arbitrary HuggingFace models to tag. it has a CLI and a GUI</li>
+                        <li>added a link to https://github.com/CuddleBear92/StashDDL to the 'other software' help. This is a downloader manager that plugs into several sites and can import the results and metadata into hydrus</li>
+                        <li><h3>boring cleanup</h3></li>
+                        <li>fixed a missing guard in the new deferred pair-delete system in potential pair search (issue #2133)</li>
+                        <li>the checkbox lists across the program have had a cleanup pass. also, any time a list reaches 4 or more checkboxes, most will automatically get 'check all/none' buttons at the bottom. let me know if this works out stupid anywhere</li>
+                        <li>rewrote the ancient checkbox list in the 'review accounts' admin panel for a server</li>
+                        <li>removed some ancient and long-hidden 'external URL generation override' settings from the Client API edit panel. this was all old local booru stuff I think, no longer used in any case</li>
+                        <li>improved deserialisation whitelist error messages and how the 'what is this object?' debug UI handles them</li>
+                        <li><h3>bunch of boring db refactoring</h3></li>
+                        <li>moved 'force filetype' out of the main db and to media results module</li>
+                        <li>moved all the higher level tag cache maintenance routines (like 'regen the whole storage cache for x service', about 1400 lines total) from the main db to a new 'tag cache maintenance' module</li>
+                        <li>renamed `ClientDBFilesSearch` to `ClientDBFilesQuery` to match the objects involved and moved the tag-specific module (~800 lines) to a new `ClientDBFilesQueryTags`</li>
+                        <li>spun out the ratings search code to a new `ClientDBFilesQueryRatings` module</li>
+                        <li>moved some little methods ouf of the main db to subsidiary modules</li>
+                        <li>misc db refactoring</li>
+                        <li>boring executable manager</li>
+                        <li>fleshed out and wired up a bunch of the single file metadata pipeline</li>
+                        <li>calls that are supposed to parse their responses now do so and update the response object with the parsed 'posts'</li>
+                    </ul>
+                </li>
+                <li>
                     <h2 id="version_697"><a href="#version_697">version 697</a></h2>
                     <ul>
                         <li><h3>misc</h3></li>
