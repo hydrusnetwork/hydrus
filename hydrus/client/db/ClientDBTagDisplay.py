@@ -328,44 +328,6 @@ class ClientDBTagDisplay( ClientDBModule.ClientDBModule ):
         return tags_to_descendants
         
     
-    def GetImpliedBy( self, display_type, tag_service_id, tag_id ) -> set[ int ]:
-        
-        ideal_tag_id = self.modules_tag_siblings.GetIdealTagId( display_type, tag_service_id, tag_id )
-        
-        if ideal_tag_id == tag_id:
-            
-            # this tag exists in display
-            # it is also implied by any descendant
-            # and any of its or those descendants' siblings
-            
-            # these are all ideal siblings
-            self_and_descendant_ids = { tag_id }.union( self.modules_tag_parents.GetDescendants( display_type, tag_service_id, ideal_tag_id ) )
-            
-            implication_ids = self.modules_tag_siblings.GetChainsMembersFromIdeals( display_type, tag_service_id, self_and_descendant_ids )
-            
-        else:
-            
-            # this tag does not exist in display
-            
-            implication_ids = set()
-            
-        
-        return implication_ids
-        
-    
-    def GetImplies( self, display_type, tag_service_id, tag_id ) -> set[ int ]:
-        
-        # a tag implies its ideal sibling and any ancestors
-        
-        ideal_tag_id = self.modules_tag_siblings.GetIdealTagId( display_type, tag_service_id, tag_id )
-        
-        implies = { ideal_tag_id }
-        
-        implies.update( self.modules_tag_parents.GetAncestors( display_type, tag_service_id, ideal_tag_id ) )
-        
-        return implies
-        
-    
     def GetInterestedServiceIds( self, tag_service_id ) -> set[ int ]:
         
         return set( self.modules_tag_siblings.GetInterestedServiceIds( tag_service_id ) ).union( self.modules_tag_parents.GetInterestedServiceIds( tag_service_id ) )
@@ -506,9 +468,42 @@ class ClientDBTagDisplay( ClientDBModule.ClientDBModule ):
         return []
         
     
-    def GetTagsToImpliedBy( self, display_type, tag_service_id, tag_ids, tags_are_ideal = False ):
+    def GetTagIdsThatImply( self, display_type, tag_service_id, tag_id ) -> set[ int ]:
         
-        tag_ids_to_implied_by = collections.defaultdict( set )
+        # a tag is implied if:
+        # - it is an ideal
+        # - exists or has descendants 
+        
+        ideal_tag_id = self.modules_tag_siblings.GetIdealTagId( display_type, tag_service_id, tag_id )
+        
+        if ideal_tag_id == tag_id:
+            
+            # this tag exists in display
+            # it is also implied by any descendant
+            # and any of its or those descendants' siblings
+            
+            # these are all ideal siblings
+            self_and_descendant_ids = { tag_id }.union( self.modules_tag_parents.GetDescendants( display_type, tag_service_id, ideal_tag_id ) )
+            
+            implication_ids = self.modules_tag_siblings.GetChainsMembersFromIdeals( display_type, tag_service_id, self_and_descendant_ids )
+            
+        else:
+            
+            # this tag does not exist in display
+            
+            implication_ids = set()
+            
+        
+        return implication_ids
+        
+    
+    def GetTagIdsToTagIdsThatImplyThem( self, display_type, tag_service_id, tag_ids, tags_are_ideal = False ):
+        
+        # a tag is implied if:
+        # - it is an ideal
+        # - exists or has descendants 
+        
+        tag_ids_to_tag_ids_that_imply_them = collections.defaultdict( set )
         
         if tags_are_ideal:
             
@@ -530,7 +525,7 @@ class ClientDBTagDisplay( ClientDBModule.ClientDBModule ):
                     
                     # this tag does not exist in display
                     
-                    tag_ids_to_implied_by[ tag_id ] = set()
+                    tag_ids_to_tag_ids_that_imply_them[ tag_id ] = set()
                     
                 
             
@@ -550,13 +545,26 @@ class ClientDBTagDisplay( ClientDBModule.ClientDBModule ):
             implications = set( itertools.chain.from_iterable( ( all_tags_and_descendants_to_chains[ descendant ] for descendant in descendants ) ) )
             implications.update( all_tags_and_descendants_to_chains[ tag_id ] )
             
-            tag_ids_to_implied_by[ tag_id ] = implications
+            tag_ids_to_tag_ids_that_imply_them[ tag_id ] = implications
             
         
-        return tag_ids_to_implied_by
+        return tag_ids_to_tag_ids_that_imply_them
         
     
-    def GetTagsToImplies( self, display_type, tag_service_id, tag_ids ):
+    def GetTagIdsImplied( self, display_type, tag_service_id, tag_id ) -> set[ int ]:
+        
+        # a tag implies its ideal sibling and any ancestors
+        
+        ideal_tag_id = self.modules_tag_siblings.GetIdealTagId( display_type, tag_service_id, tag_id )
+        
+        implies = { ideal_tag_id }
+        
+        implies.update( self.modules_tag_parents.GetAncestors( display_type, tag_service_id, ideal_tag_id ) )
+        
+        return implies
+        
+    
+    def GetTagIdsToTagIdsTheyImply( self, display_type, tag_service_id, tag_ids ):
         
         # a tag implies its ideal sibling and any ancestors
         

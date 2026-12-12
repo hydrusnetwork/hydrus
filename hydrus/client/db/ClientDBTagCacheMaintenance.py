@@ -89,7 +89,7 @@ class ClientDBTagCacheMaintenance( ClientDBModule.ClientDBModule ):
             
             storage_implication_tag_ids = { tag_id }
             
-            actual_implication_tag_ids = self.modules_tag_display.GetImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_id )
+            actual_implication_tag_ids = self.modules_tag_display.GetTagIdsThatImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_id )
             
             add_implication_tag_ids = actual_implication_tag_ids.difference( storage_implication_tag_ids )
             
@@ -258,13 +258,13 @@ class ClientDBTagCacheMaintenance( ClientDBModule.ClientDBModule ):
                 
                 ideal_tag_ids = { ideal_tag_id for ( bad_tag_id, ideal_tag_id ) in sibling_rows }
                 
-                ideal_tag_ids_to_implies = self.modules_tag_display.GetTagsToImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, ideal_tag_ids )
+                ideal_tag_ids_to_tag_ids_implied = self.modules_tag_display.GetTagIdsToTagIdsTheyImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, ideal_tag_ids )
                 
                 bad_tag_ids = { bad_tag_id for ( bad_tag_id, ideal_tag ) in sibling_rows }
                 
                 bad_tag_ids_to_count = self.modules_mappings_counts.GetCountsEstimate( ClientTags.TAG_DISPLAY_STORAGE, tag_service_id, self.modules_services.combined_file_service_id, bad_tag_ids, True, True )
                 
-                weight_and_rows = [ ( bad_tag_ids_to_count[ b ] * len( ideal_tag_ids_to_implies[ i ] ) + 1, ( b, i ) ) for ( b, i ) in sibling_rows ]
+                weight_and_rows = [ ( bad_tag_ids_to_count[ b ] * len( ideal_tag_ids_to_tag_ids_implied[ i ] ) + 1, ( b, i ) ) for ( b, i ) in sibling_rows ]
                 
                 weight_and_rows.sort()
                 
@@ -278,14 +278,14 @@ class ClientDBTagCacheMaintenance( ClientDBModule.ClientDBModule ):
                 
                 child_tag_ids = { c for ( c, a ) in parent_rows }
                 
-                child_tag_ids_to_implied_by = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, child_tag_ids )
+                child_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, child_tag_ids )
                 
                 all_child_tags = set( child_tag_ids )
-                all_child_tags.update( itertools.chain.from_iterable( child_tag_ids_to_implied_by.values() ) )
+                all_child_tags.update( itertools.chain.from_iterable( child_tag_ids_to_tag_ids_that_imply_them.values() ) )
                 
                 child_tag_ids_to_count = self.modules_mappings_counts.GetCountsEstimate( ClientTags.TAG_DISPLAY_STORAGE, tag_service_id, self.modules_services.combined_file_service_id, all_child_tags, True, True )
                 
-                weight_and_rows = [ ( sum( ( child_tag_ids_to_count[ implied_by ] for implied_by in child_tag_ids_to_implied_by[ c ] ) ), ( c, p ) ) for ( c, p ) in parent_rows ]
+                weight_and_rows = [ ( sum( ( child_tag_ids_to_count[ tag_id_that_implies_it ] for tag_id_that_implies_it in child_tag_ids_to_tag_ids_that_imply_them[ c ] ) ), ( c, p ) ) for ( c, p ) in parent_rows ]
                 
                 weight_and_rows.sort()
                 
@@ -299,8 +299,8 @@ class ClientDBTagCacheMaintenance( ClientDBModule.ClientDBModule ):
             
             possibly_affected_tag_ids = set()
             
-            previous_chain_tag_ids_to_implied_by = {}
-            after_chain_tag_ids_to_implied_by = {}
+            previous_chain_tag_ids_to_tag_ids_that_imply_them = {}
+            after_chain_tag_ids_to_tag_ids_that_imply_them = {}
             
             if len( some_removee_sibling_rows ) + len( some_removee_parent_rows ) > 0:
                 
@@ -344,16 +344,16 @@ class ClientDBTagCacheMaintenance( ClientDBModule.ClientDBModule ):
                     # when you delete a sibling, impliesA and impliedbyA should be subsets of impliesB and impliedbyB
                     # but let's do everything anyway, just in case of invalid cache or something
                     
-                    possibly_affected_tag_ids.update( self.modules_tag_display.GetImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
-                    possibly_affected_tag_ids.update( self.modules_tag_display.GetImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
-                    possibly_affected_tag_ids.update( self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
-                    possibly_affected_tag_ids.update( self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
+                    possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsThatImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
+                    possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsThatImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
+                    possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
+                    possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
                     
-                    previous_chain_tag_ids_to_implied_by = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
+                    previous_chain_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
                     
                     self._Execute( 'DELETE FROM {} WHERE bad_tag_id = ? AND ideal_tag_id = ?;'.format( cache_actual_tag_siblings_lookup_table_name ), smallest_sibling_row )
                     
-                    after_chain_tag_ids_to_implied_by = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
+                    after_chain_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
                     
                     self.modules_tag_siblings.NotifySiblingDeleteRowSynced( tag_service_id, smallest_sibling_row )
                     
@@ -366,16 +366,16 @@ class ClientDBTagCacheMaintenance( ClientDBModule.ClientDBModule ):
                     
                     possibly_affected_tag_ids = { a, b }
                     
-                    possibly_affected_tag_ids.update( self.modules_tag_display.GetImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
-                    possibly_affected_tag_ids.update( self.modules_tag_display.GetImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
-                    possibly_affected_tag_ids.update( self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
-                    possibly_affected_tag_ids.update( self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
+                    possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsThatImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
+                    possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsThatImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
+                    possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
+                    possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
                     
-                    previous_chain_tag_ids_to_implied_by = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
+                    previous_chain_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
                     
                     self._Execute( 'DELETE FROM {} WHERE child_tag_id = ? AND ancestor_tag_id = ?;'.format( cache_actual_tag_parents_lookup_table_name ), smallest_parent_row )
                     
-                    after_chain_tag_ids_to_implied_by = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
+                    after_chain_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
                     
                     self.modules_tag_parents.NotifyParentDeleteRowSynced( tag_service_id, smallest_parent_row )
                     
@@ -426,16 +426,16 @@ class ClientDBTagCacheMaintenance( ClientDBModule.ClientDBModule ):
                         
                         possibly_affected_tag_ids = { a, b }
                         
-                        possibly_affected_tag_ids.update( self.modules_tag_display.GetImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
-                        possibly_affected_tag_ids.update( self.modules_tag_display.GetImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
-                        possibly_affected_tag_ids.update( self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
-                        possibly_affected_tag_ids.update( self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
+                        possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsThatImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
+                        possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsThatImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
+                        possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
+                        possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
                         
-                        previous_chain_tag_ids_to_implied_by = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
+                        previous_chain_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
                         
                         self._Execute( 'INSERT OR IGNORE INTO {} ( bad_tag_id, ideal_tag_id ) VALUES ( ?, ? );'.format( cache_actual_tag_siblings_lookup_table_name ), largest_sibling_row )
                         
-                        after_chain_tag_ids_to_implied_by = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
+                        after_chain_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
                         
                         self.modules_tag_siblings.NotifySiblingAddRowSynced( tag_service_id, largest_sibling_row )
                         
@@ -448,16 +448,16 @@ class ClientDBTagCacheMaintenance( ClientDBModule.ClientDBModule ):
                         
                         possibly_affected_tag_ids = { a, b }
                         
-                        possibly_affected_tag_ids.update( self.modules_tag_display.GetImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
-                        possibly_affected_tag_ids.update( self.modules_tag_display.GetImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
-                        possibly_affected_tag_ids.update( self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
-                        possibly_affected_tag_ids.update( self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
+                        possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsThatImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
+                        possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsThatImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
+                        possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, a ) )
+                        possibly_affected_tag_ids.update( self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, b ) )
                         
-                        previous_chain_tag_ids_to_implied_by = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
+                        previous_chain_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
                         
                         self._Execute( 'INSERT OR IGNORE INTO {} ( child_tag_id, ancestor_tag_id ) VALUES ( ?, ? );'.format( cache_actual_tag_parents_lookup_table_name ), largest_parent_row )
                         
-                        after_chain_tag_ids_to_implied_by = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
+                        after_chain_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, possibly_affected_tag_ids )
                         
                         self.modules_tag_parents.NotifyParentAddRowSynced( tag_service_id, largest_parent_row )
                         
@@ -470,20 +470,20 @@ class ClientDBTagCacheMaintenance( ClientDBModule.ClientDBModule ):
             
             #
             
-            tag_ids_to_delete_implied_by = collections.defaultdict( set )
-            tag_ids_to_add_implied_by = collections.defaultdict( set )
+            tag_ids_to_tag_ids_that_should_no_longer_imply_them = collections.defaultdict( set )
+            tag_ids_to_tag_ids_that_should_now_imply_them = collections.defaultdict( set )
             
             for tag_id in possibly_affected_tag_ids:
                 
-                previous_implied_by = previous_chain_tag_ids_to_implied_by[ tag_id ]
-                after_implied_by = after_chain_tag_ids_to_implied_by[ tag_id ]
+                tag_ids_that_implied_it_previously = previous_chain_tag_ids_to_tag_ids_that_imply_them[ tag_id ]
+                tag_ids_that_implied_it_afterwards = after_chain_tag_ids_to_tag_ids_that_imply_them[ tag_id ]
                 
-                to_delete = previous_implied_by.difference( after_implied_by )
-                to_add = after_implied_by.difference( previous_implied_by )
+                to_delete = tag_ids_that_implied_it_previously.difference( tag_ids_that_implied_it_afterwards )
+                to_add = tag_ids_that_implied_it_afterwards.difference( tag_ids_that_implied_it_previously )
                 
                 if len( to_delete ) > 0:
                     
-                    tag_ids_to_delete_implied_by[ tag_id ] = to_delete
+                    tag_ids_to_tag_ids_that_should_no_longer_imply_them[ tag_id ] = to_delete
                     
                     all_tag_ids_altered.add( tag_id )
                     all_tag_ids_altered.update( to_delete )
@@ -491,7 +491,7 @@ class ClientDBTagCacheMaintenance( ClientDBModule.ClientDBModule ):
                 
                 if len( to_add ) > 0:
                     
-                    tag_ids_to_add_implied_by[ tag_id ] = to_add
+                    tag_ids_to_tag_ids_that_should_now_imply_them[ tag_id ] = to_add
                     
                     all_tag_ids_altered.add( tag_id )
                     all_tag_ids_altered.update( to_add )
@@ -500,31 +500,29 @@ class ClientDBTagCacheMaintenance( ClientDBModule.ClientDBModule ):
             
             # now do the implications
             
-            # if I am feeling very clever, I could potentially add tag_ids_to_migrate_implied_by, which would be an UPDATE
-            # this would only work for tag_ids that have the same current implied by in actual and ideal (e.g. moving a tag sibling from A->B to B->A)
-            # may be better to do this in a merged add/deleteimplication function that would be able to well detect this with 'same current implied' of count > 0 for that domain
+            # there are more optimisations that can be done here, perhaps as we push more to an implicated-based algebra
             
             file_service_ids = self.modules_services.GetServiceIds( HC.FILE_SERVICES_WITH_SPECIFIC_MAPPING_CACHES )
             
             for file_service_id in file_service_ids:
                 
-                for ( tag_id, implication_tag_ids ) in tag_ids_to_delete_implied_by.items():
+                for ( tag_id, implication_tag_ids ) in tag_ids_to_tag_ids_that_should_no_longer_imply_them.items():
                     
                     self.modules_mappings_cache_specific_display.DeleteImplications( file_service_id, tag_service_id, implication_tag_ids, tag_id )
                     
                 
-                for ( tag_id, implication_tag_ids ) in tag_ids_to_add_implied_by.items():
+                for ( tag_id, implication_tag_ids ) in tag_ids_to_tag_ids_that_should_now_imply_them.items():
                     
                     self.modules_mappings_cache_specific_display.AddImplications( file_service_id, tag_service_id, implication_tag_ids, tag_id )
                     
                 
             
-            for ( tag_id, implication_tag_ids ) in tag_ids_to_delete_implied_by.items():
+            for ( tag_id, implication_tag_ids ) in tag_ids_to_tag_ids_that_should_no_longer_imply_them.items():
                 
                 self.modules_mappings_cache_combined_files_display.DeleteImplications( tag_service_id, implication_tag_ids, tag_id )
                 
             
-            for ( tag_id, implication_tag_ids ) in tag_ids_to_add_implied_by.items():
+            for ( tag_id, implication_tag_ids ) in tag_ids_to_tag_ids_that_should_now_imply_them.items():
                 
                 self.modules_mappings_cache_combined_files_display.AddImplications( tag_service_id, implication_tag_ids, tag_id )
                 

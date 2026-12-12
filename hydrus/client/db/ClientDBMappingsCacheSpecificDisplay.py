@@ -157,15 +157,15 @@ class ClientDBMappingsCacheSpecificDisplay( ClientDBModule.ClientDBModule ):
         all_storage_tag_ids = set( storage_current_mapping_ids_dict.keys() )
         all_storage_tag_ids.update( storage_pending_mapping_ids_dict.keys() )
         
-        storage_tag_ids_to_implies_tag_ids = self.modules_tag_display.GetTagsToImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, all_storage_tag_ids )
+        storage_tag_ids_to_tag_ids_they_imply = self.modules_tag_display.GetTagIdsToTagIdsTheyImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, all_storage_tag_ids )
         
-        display_tag_ids_to_implied_by_tag_ids = collections.defaultdict( set )
+        display_tag_ids_to_tag_ids_that_imply_them = collections.defaultdict( set )
         
-        for ( storage_tag_id, implies_tag_ids ) in storage_tag_ids_to_implies_tag_ids.items():
+        for ( storage_tag_id, tag_ids_implied ) in storage_tag_ids_to_tag_ids_they_imply.items():
             
-            for implies_tag_id in implies_tag_ids:
+            for implies_tag_id in tag_ids_implied:
                 
-                display_tag_ids_to_implied_by_tag_ids[ implies_tag_id ].add( storage_tag_id )
+                display_tag_ids_to_tag_ids_that_imply_them[ implies_tag_id ].add( storage_tag_id )
                 
             
         
@@ -176,9 +176,9 @@ class ClientDBMappingsCacheSpecificDisplay( ClientDBModule.ClientDBModule ):
         # for all display tags implied by the existing storage mappings, add them
         # btw, when we add files to a specific domain, we know that all inserts are new
         
-        for ( display_tag_id, implied_by_tag_ids ) in display_tag_ids_to_implied_by_tag_ids.items():
+        for ( display_tag_id, tag_ids_that_imply_it ) in display_tag_ids_to_tag_ids_that_imply_them.items():
             
-            display_current_hash_ids = set( itertools.chain.from_iterable( ( storage_current_mapping_ids_dict[ implied_by_tag_id ] for implied_by_tag_id in implied_by_tag_ids ) ) )
+            display_current_hash_ids = set( itertools.chain.from_iterable( ( storage_current_mapping_ids_dict[ tag_id_that_implies_it ] for tag_id_that_implies_it in tag_ids_that_imply_it ) ) )
             
             current_delta = len( display_current_hash_ids )
             
@@ -189,7 +189,7 @@ class ClientDBMappingsCacheSpecificDisplay( ClientDBModule.ClientDBModule ):
             
             #
             
-            display_pending_hash_ids = set( itertools.chain.from_iterable( ( storage_pending_mapping_ids_dict[ implied_by_tag_id ] for implied_by_tag_id in implied_by_tag_ids ) ) )
+            display_pending_hash_ids = set( itertools.chain.from_iterable( ( storage_pending_mapping_ids_dict[ tag_id_that_implies_it ] for tag_id_that_implies_it in tag_ids_that_imply_it ) ) )
             
             pending_delta = len( display_pending_hash_ids )
             
@@ -288,7 +288,7 @@ class ClientDBMappingsCacheSpecificDisplay( ClientDBModule.ClientDBModule ):
         
         ( cache_display_current_mappings_table_name, cache_display_pending_mappings_table_name ) = ClientDBMappingsStorage.GenerateSpecificDisplayMappingsCacheTableNames( file_service_id, tag_service_id )
         
-        display_tag_ids = self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_id )
+        display_tag_ids = self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_id )
         
         ac_counts = collections.Counter()
         
@@ -391,7 +391,7 @@ class ClientDBMappingsCacheSpecificDisplay( ClientDBModule.ClientDBModule ):
         ( cache_current_mappings_table_name, cache_deleted_mappings_table_name, cache_pending_mappings_table_name ) = ClientDBMappingsStorage.GenerateSpecificMappingsCacheTableNames( file_service_id, tag_service_id )
         ( cache_display_current_mappings_table_name, cache_display_pending_mappings_table_name ) = ClientDBMappingsStorage.GenerateSpecificDisplayMappingsCacheTableNames( file_service_id, tag_service_id )
         
-        remaining_implication_tag_ids = set( self.modules_tag_display.GetImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_id ) ).difference( implication_tag_ids )
+        remaining_implication_tag_ids = set( self.modules_tag_display.GetTagIdsThatImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_id ) ).difference( implication_tag_ids )
         
         ( current_implication_tag_ids, current_implication_tag_ids_weight, pending_implication_tag_ids, pending_implication_tag_ids_weight ) = self.modules_mappings_counts.GetCurrentPendingPositiveCountsAndWeights( ClientTags.TAG_DISPLAY_STORAGE, file_service_id, tag_service_id, implication_tag_ids )
         ( current_remaining_implication_tag_ids, current_remaining_implication_tag_ids_weight, pending_remaining_implication_tag_ids, pending_remaining_implication_tag_ids_weight ) = self.modules_mappings_counts.GetCurrentPendingPositiveCountsAndWeights( ClientTags.TAG_DISPLAY_STORAGE, file_service_id, tag_service_id, remaining_implication_tag_ids )
@@ -497,20 +497,20 @@ class ClientDBMappingsCacheSpecificDisplay( ClientDBModule.ClientDBModule ):
         
         ( cache_display_current_mappings_table_name, cache_display_pending_mappings_table_name ) = ClientDBMappingsStorage.GenerateSpecificDisplayMappingsCacheTableNames( file_service_id, tag_service_id )
         
-        implies_tag_ids = self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, storage_tag_id )
+        tag_ids_implied = self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, storage_tag_id )
         
-        implies_tag_ids_to_implied_by_tag_ids = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, implies_tag_ids, tags_are_ideal = True )
+        tag_ids_implied_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_ids_implied, tags_are_ideal = True )
         
         ac_counts = collections.Counter()
         
-        for ( display_tag_id, implied_by_tag_ids ) in implies_tag_ids_to_implied_by_tag_ids.items():
+        for ( display_tag_id, tag_ids_that_imply_it ) in tag_ids_implied_to_tag_ids_that_imply_them.items():
             
             # for every tag implied by the storage tag being removed
             
-            other_implied_by_tag_ids = set( implied_by_tag_ids )
-            other_implied_by_tag_ids.discard( storage_tag_id )
+            other_tag_ids_that_imply_it = set( tag_ids_that_imply_it )
+            other_tag_ids_that_imply_it.discard( storage_tag_id )
             
-            if len( other_implied_by_tag_ids ) == 0:
+            if len( other_tag_ids_that_imply_it ) == 0:
                 
                 # nothing else implies this tag on display, so can just straight up delete
                 
@@ -525,7 +525,7 @@ class ClientDBMappingsCacheSpecificDisplay( ClientDBModule.ClientDBModule ):
                 
                 mappings_table_name = statuses_to_table_names[ HC.CONTENT_STATUS_CURRENT ]
                 
-                with self._MakeTemporaryIntegerTable( other_implied_by_tag_ids, 'tag_id' ) as temp_table_name:
+                with self._MakeTemporaryIntegerTable( other_tag_ids_that_imply_it, 'tag_id' ) as temp_table_name:
                     
                     delete = 'DELETE FROM {} WHERE tag_id = ? AND hash_id = ? AND NOT EXISTS ( SELECT 1 FROM {} CROSS JOIN {} USING ( tag_id ) WHERE hash_id = ? );'.format( cache_display_current_mappings_table_name, mappings_table_name, temp_table_name )
                     
@@ -624,7 +624,7 @@ class ClientDBMappingsCacheSpecificDisplay( ClientDBModule.ClientDBModule ):
         
         ac_counts = collections.Counter()
         
-        display_tag_ids = self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_id )
+        display_tag_ids = self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_id )
         
         for display_tag_id in display_tag_ids:
             
@@ -660,24 +660,24 @@ class ClientDBMappingsCacheSpecificDisplay( ClientDBModule.ClientDBModule ):
         
         all_pending_storage_tag_ids = self._STS( self._Execute( 'SELECT DISTINCT tag_id FROM {};'.format( cache_pending_mappings_table_name ) ) )
         
-        storage_tag_ids_to_display_tag_ids = self.modules_tag_display.GetTagsToImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, all_pending_storage_tag_ids )
+        storage_tag_ids_to_implied_display_tag_ids = self.modules_tag_display.GetTagIdsToTagIdsTheyImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, all_pending_storage_tag_ids )
         
-        all_pending_display_tag_ids = set( itertools.chain.from_iterable( storage_tag_ids_to_display_tag_ids.values() ) )
+        all_pending_display_tag_ids = set( itertools.chain.from_iterable( storage_tag_ids_to_implied_display_tag_ids.values() ) )
         
         del all_pending_storage_tag_ids
-        del storage_tag_ids_to_display_tag_ids
+        del storage_tag_ids_to_implied_display_tag_ids
         
         self.modules_mappings_counts.ClearCounts( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, file_service_id, tag_service_id, keep_current = True )
         
         self._Execute( 'DELETE FROM {};'.format( cache_display_pending_mappings_table_name ) )
         
-        all_pending_display_tag_ids_to_implied_by_storage_tag_ids = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, all_pending_display_tag_ids, tags_are_ideal = True )
+        all_pending_display_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, all_pending_display_tag_ids, tags_are_ideal = True )
         
         counts_cache_changes = []
         
-        num_to_do = len( all_pending_display_tag_ids_to_implied_by_storage_tag_ids )
+        num_to_do = len( all_pending_display_tag_ids_to_tag_ids_that_imply_them )
         
-        for ( i, ( display_tag_id, storage_tag_ids ) ) in enumerate( all_pending_display_tag_ids_to_implied_by_storage_tag_ids.items() ):
+        for ( i, ( display_tag_id, tag_ids_that_imply_it ) ) in enumerate( all_pending_display_tag_ids_to_tag_ids_that_imply_them.items() ):
             
             if i % 100 == 0 and status_hook is not None:
                 
@@ -686,9 +686,9 @@ class ClientDBMappingsCacheSpecificDisplay( ClientDBModule.ClientDBModule ):
                 status_hook( message )
                 
             
-            if len( storage_tag_ids ) == 1:
+            if len( tag_ids_that_imply_it ) == 1:
                 
-                ( storage_tag_id, ) = storage_tag_ids
+                ( storage_tag_id, ) = tag_ids_that_imply_it
                 
                 self._Execute( 'INSERT OR IGNORE INTO {} ( tag_id, hash_id ) SELECT ?, hash_id FROM {} WHERE tag_id = ?;'.format( cache_display_pending_mappings_table_name, cache_pending_mappings_table_name ), ( display_tag_id, storage_tag_id ) )
                 
@@ -696,7 +696,7 @@ class ClientDBMappingsCacheSpecificDisplay( ClientDBModule.ClientDBModule ):
                 
             else:
                 
-                with self._MakeTemporaryIntegerTable( storage_tag_ids, 'tag_id' ) as temp_tag_ids_table_name:
+                with self._MakeTemporaryIntegerTable( tag_ids_that_imply_it, 'tag_id' ) as temp_tag_ids_table_name:
                     
                     # temp tags to mappings merged
                     self._Execute( 'INSERT OR IGNORE INTO {} ( tag_id, hash_id ) SELECT DISTINCT ?, hash_id FROM {} CROSS JOIN {} USING ( tag_id );'.format( cache_display_pending_mappings_table_name, temp_tag_ids_table_name, cache_pending_mappings_table_name ), ( display_tag_id, ) )
@@ -750,20 +750,20 @@ class ClientDBMappingsCacheSpecificDisplay( ClientDBModule.ClientDBModule ):
         
         ( cache_display_current_mappings_table_name, cache_display_pending_mappings_table_name ) = ClientDBMappingsStorage.GenerateSpecificDisplayMappingsCacheTableNames( file_service_id, tag_service_id )
         
-        implies_tag_ids = self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, storage_tag_id )
+        tag_ids_implied = self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, storage_tag_id )
         
-        implies_tag_ids_to_implied_by_tag_ids = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, implies_tag_ids, tags_are_ideal = True )
+        tag_ids_implied_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_ids_implied, tags_are_ideal = True )
         
         ac_counts = collections.Counter()
         
-        for ( display_tag_id, implied_by_tag_ids ) in implies_tag_ids_to_implied_by_tag_ids.items():
+        for ( display_tag_id, tag_ids_that_imply_it ) in tag_ids_implied_to_tag_ids_that_imply_them.items():
             
             # for every tag implied by the storage tag being removed
             
-            other_implied_by_tag_ids = set( implied_by_tag_ids )
-            other_implied_by_tag_ids.discard( storage_tag_id )
+            other_tag_ids_that_imply_it = set( tag_ids_that_imply_it )
+            other_tag_ids_that_imply_it.discard( storage_tag_id )
             
-            if len( other_implied_by_tag_ids ) == 0:
+            if len( other_tag_ids_that_imply_it ) == 0:
                 
                 # nothing else implies this tag on display, so can just straight up delete
                 
@@ -775,7 +775,7 @@ class ClientDBMappingsCacheSpecificDisplay( ClientDBModule.ClientDBModule ):
                 
                 mappings_table_name = statuses_to_table_names[ HC.CONTENT_STATUS_PENDING ]
                 
-                with self._MakeTemporaryIntegerTable( other_implied_by_tag_ids, 'tag_id' ) as temp_table_name:
+                with self._MakeTemporaryIntegerTable( other_tag_ids_that_imply_it, 'tag_id' ) as temp_table_name:
                     
                     # storage mappings to temp other tag ids
                     # delete mappings where it shouldn't exist for other reasons lad

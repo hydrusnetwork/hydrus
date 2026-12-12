@@ -36,7 +36,7 @@ class ClientDBMappingsCacheCombinedFilesDisplay( ClientDBModule.ClientDBModule )
             return
             
         
-        remaining_implication_tag_ids = set( self.modules_tag_display.GetImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_id ) ).difference( implication_tag_ids )
+        remaining_implication_tag_ids = set( self.modules_tag_display.GetTagIdsThatImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_id ) ).difference( implication_tag_ids )
         
         ( current_delta, pending_delta ) = self.GetWithAndWithoutTagsFileCountCombined( tag_service_id, implication_tag_ids, remaining_implication_tag_ids )
         
@@ -55,24 +55,24 @@ class ClientDBMappingsCacheCombinedFilesDisplay( ClientDBModule.ClientDBModule )
         
         with self._MakeTemporaryIntegerTable( hash_ids, 'hash_id' ) as temp_hash_ids_table_name:
             
-            display_tag_ids = self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, storage_tag_id )
+            display_tag_ids = self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, storage_tag_id )
             
-            display_tag_ids_to_implied_by_tag_ids = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, display_tag_ids, tags_are_ideal = True )
+            display_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, display_tag_ids, tags_are_ideal = True )
             
             file_service_ids_to_hash_ids = self.modules_files_storage.GroupHashIdsByTagCachedFileServiceId( hash_ids, temp_hash_ids_table_name )
             
-            for ( display_tag_id, implied_by_tag_ids ) in display_tag_ids_to_implied_by_tag_ids.items():
+            for ( display_tag_id, tag_ids_that_imply_it ) in display_tag_ids_to_tag_ids_that_imply_them.items():
                 
-                other_implied_by_tag_ids = set( implied_by_tag_ids )
-                other_implied_by_tag_ids.discard( storage_tag_id )
+                other_tag_ids_that_imply_it = set( tag_ids_that_imply_it )
+                other_tag_ids_that_imply_it.discard( storage_tag_id )
                 
-                # get the count of pending that are tagged by storage_tag_id but not tagged by any of the other implied_by
+                # get the count of pending that are tagged by storage_tag_id but not tagged by any of the other guys that imply
                 
-                num_pending_to_be_rescinded = self.GetWithAndWithoutTagsForFilesFileCount( HC.CONTENT_STATUS_PENDING, tag_service_id, ( storage_tag_id, ), other_implied_by_tag_ids, hash_ids, temp_hash_ids_table_name, file_service_ids_to_hash_ids )
+                num_pending_to_be_rescinded = self.GetWithAndWithoutTagsForFilesFileCount( HC.CONTENT_STATUS_PENDING, tag_service_id, ( storage_tag_id, ), other_tag_ids_that_imply_it, hash_ids, temp_hash_ids_table_name, file_service_ids_to_hash_ids )
                 
                 # get the count of current that already have any implication
                 
-                num_non_addable = self.GetWithAndWithoutTagsForFilesFileCount( HC.CONTENT_STATUS_CURRENT, tag_service_id, implied_by_tag_ids, set(), hash_ids, temp_hash_ids_table_name, file_service_ids_to_hash_ids )
+                num_non_addable = self.GetWithAndWithoutTagsForFilesFileCount( HC.CONTENT_STATUS_CURRENT, tag_service_id, tag_ids_that_imply_it, set(), hash_ids, temp_hash_ids_table_name, file_service_ids_to_hash_ids )
                 
                 num_addable = len( hash_ids ) - num_non_addable
                 
@@ -110,7 +110,7 @@ class ClientDBMappingsCacheCombinedFilesDisplay( ClientDBModule.ClientDBModule )
             return
             
         
-        remaining_implication_tag_ids = set( self.modules_tag_display.GetImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_id ) ).difference( implication_tag_ids )
+        remaining_implication_tag_ids = set( self.modules_tag_display.GetTagIdsThatImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, tag_id ) ).difference( implication_tag_ids )
         
         ( current_delta, pending_delta ) = self.GetWithAndWithoutTagsFileCountCombined( tag_service_id, implication_tag_ids, remaining_implication_tag_ids )
         
@@ -128,20 +128,20 @@ class ClientDBMappingsCacheCombinedFilesDisplay( ClientDBModule.ClientDBModule )
         
         with self._MakeTemporaryIntegerTable( hash_ids, 'hash_id' ) as temp_hash_ids_table_name:
             
-            display_tag_ids = self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, storage_tag_id )
+            display_tag_ids = self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, storage_tag_id )
             
-            display_tag_ids_to_implied_by_tag_ids = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, display_tag_ids, tags_are_ideal = True )
+            display_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, display_tag_ids, tags_are_ideal = True )
             
             file_service_ids_to_hash_ids = self.modules_files_storage.GroupHashIdsByTagCachedFileServiceId( hash_ids, temp_hash_ids_table_name )
             
-            for ( display_tag_id, implied_by_tag_ids ) in display_tag_ids_to_implied_by_tag_ids.items():
+            for ( display_tag_id, tag_ids_that_imply_it ) in display_tag_ids_to_tag_ids_that_imply_them.items():
                 
-                other_implied_by_tag_ids = set( implied_by_tag_ids )
-                other_implied_by_tag_ids.discard( storage_tag_id )
+                other_tag_ids_that_imply_it = set( tag_ids_that_imply_it )
+                other_tag_ids_that_imply_it.discard( storage_tag_id )
                 
-                # get the count of current that are tagged by storage_tag_id but not tagged by any of the other implied_by
+                # get the count of current that are tagged by storage_tag_id but not tagged by any of the other guys that imply
                 
-                num_deletable = self.GetWithAndWithoutTagsForFilesFileCount( HC.CONTENT_STATUS_CURRENT, tag_service_id, ( storage_tag_id, ), other_implied_by_tag_ids, hash_ids, temp_hash_ids_table_name, file_service_ids_to_hash_ids )
+                num_deletable = self.GetWithAndWithoutTagsForFilesFileCount( HC.CONTENT_STATUS_CURRENT, tag_service_id, ( storage_tag_id, ), other_tag_ids_that_imply_it, hash_ids, temp_hash_ids_table_name, file_service_ids_to_hash_ids )
                 
                 if num_deletable > 0:
                     
@@ -483,17 +483,17 @@ class ClientDBMappingsCacheCombinedFilesDisplay( ClientDBModule.ClientDBModule )
         
         with self._MakeTemporaryIntegerTable( hash_ids, 'hash_id' ) as temp_hash_ids_table_name:
             
-            display_tag_ids = self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, storage_tag_id )
+            display_tag_ids = self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, storage_tag_id )
             
-            display_tag_ids_to_implied_by_tag_ids = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, display_tag_ids, tags_are_ideal = True )
+            display_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, display_tag_ids, tags_are_ideal = True )
             
             file_service_ids_to_hash_ids = self.modules_files_storage.GroupHashIdsByTagCachedFileServiceId( hash_ids, temp_hash_ids_table_name )
             
-            for ( display_tag_id, implied_by_tag_ids ) in display_tag_ids_to_implied_by_tag_ids.items():
+            for ( display_tag_id, tag_ids_that_imply_it ) in display_tag_ids_to_tag_ids_that_imply_them.items():
                 
                 # get the count of current that are tagged by any of the implications
                 
-                num_non_pendable = self.GetWithAndWithoutTagsForFilesFileCount( HC.CONTENT_STATUS_PENDING, tag_service_id, implied_by_tag_ids, set(), hash_ids, temp_hash_ids_table_name, file_service_ids_to_hash_ids )
+                num_non_pendable = self.GetWithAndWithoutTagsForFilesFileCount( HC.CONTENT_STATUS_PENDING, tag_service_id, tag_ids_that_imply_it, set(), hash_ids, temp_hash_ids_table_name, file_service_ids_to_hash_ids )
                 
                 num_pendable = len( hash_ids ) - num_non_pendable
                 
@@ -525,22 +525,22 @@ class ClientDBMappingsCacheCombinedFilesDisplay( ClientDBModule.ClientDBModule )
         
         all_pending_storage_tag_ids = self._STS( self._Execute( 'SELECT DISTINCT tag_id FROM {};'.format( pending_mappings_table_name ) ) )
         
-        storage_tag_ids_to_display_tag_ids = self.modules_tag_display.GetTagsToImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, all_pending_storage_tag_ids )
+        storage_tag_ids_to_implied_display_tag_ids = self.modules_tag_display.GetTagIdsToTagIdsTheyImply( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, all_pending_storage_tag_ids )
         
-        all_pending_display_tag_ids = set( itertools.chain.from_iterable( storage_tag_ids_to_display_tag_ids.values() ) )
+        all_pending_display_tag_ids = set( itertools.chain.from_iterable( storage_tag_ids_to_implied_display_tag_ids.values() ) )
         
         del all_pending_storage_tag_ids
-        del storage_tag_ids_to_display_tag_ids
+        del storage_tag_ids_to_implied_display_tag_ids
         
         self.modules_mappings_counts.ClearCounts( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, self.modules_services.combined_file_service_id, tag_service_id, keep_current = True )
         
-        all_pending_display_tag_ids_to_implied_by_storage_tag_ids = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, all_pending_display_tag_ids, tags_are_ideal = True )
+        all_pending_display_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, all_pending_display_tag_ids, tags_are_ideal = True )
         
         counts_cache_changes = []
         
-        num_to_do = len( all_pending_display_tag_ids_to_implied_by_storage_tag_ids )
+        num_to_do = len( all_pending_display_tag_ids_to_tag_ids_that_imply_them )
         
-        for ( i, ( display_tag_id, storage_tag_ids ) ) in enumerate( all_pending_display_tag_ids_to_implied_by_storage_tag_ids.items() ):
+        for ( i, ( display_tag_id, tag_ids_that_imply_it ) ) in enumerate( all_pending_display_tag_ids_to_tag_ids_that_imply_them.items() ):
             
             if i % 100 == 0 and status_hook is not None:
                 
@@ -551,15 +551,15 @@ class ClientDBMappingsCacheCombinedFilesDisplay( ClientDBModule.ClientDBModule )
             
             # we'll do these counts from raw tables, not 'get withandwithout count' cleverness, since this is a recovery function and other caches may be dodgy atm
             
-            if len( storage_tag_ids ) == 1:
+            if len( tag_ids_that_imply_it ) == 1:
                 
-                ( storage_tag_id, ) = storage_tag_ids
+                ( storage_tag_id, ) = tag_ids_that_imply_it
                 
                 ( pending_delta, ) = self._Execute( 'SELECT COUNT( DISTINCT hash_id ) FROM {} WHERE tag_id = ?;'.format( pending_mappings_table_name ), ( storage_tag_id, ) ).fetchone()
                 
             else:
                 
-                with self._MakeTemporaryIntegerTable( storage_tag_ids, 'tag_id' ) as temp_tag_ids_table_name:
+                with self._MakeTemporaryIntegerTable( tag_ids_that_imply_it, 'tag_id' ) as temp_tag_ids_table_name:
                     
                     # temp tags to mappings merged
                     ( pending_delta, ) = self._Execute( 'SELECT COUNT( DISTINCT hash_id ) FROM {} CROSS JOIN {} USING ( tag_id );'.format( temp_tag_ids_table_name, pending_mappings_table_name ) ).fetchone()
@@ -600,20 +600,20 @@ class ClientDBMappingsCacheCombinedFilesDisplay( ClientDBModule.ClientDBModule )
         
         with self._MakeTemporaryIntegerTable( hash_ids, 'hash_id' ) as temp_hash_ids_table_name:
             
-            display_tag_ids = self.modules_tag_display.GetImplies( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, storage_tag_id )
+            display_tag_ids = self.modules_tag_display.GetTagIdsImplied( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, storage_tag_id )
             
-            display_tag_ids_to_implied_by_tag_ids = self.modules_tag_display.GetTagsToImpliedBy( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, display_tag_ids, tags_are_ideal = True )
+            display_tag_ids_to_tag_ids_that_imply_them = self.modules_tag_display.GetTagIdsToTagIdsThatImplyThem( ClientTags.TAG_DISPLAY_DISPLAY_ACTUAL, tag_service_id, display_tag_ids, tags_are_ideal = True )
             
             file_service_ids_to_hash_ids = self.modules_files_storage.GroupHashIdsByTagCachedFileServiceId( hash_ids, temp_hash_ids_table_name )
             
-            for ( display_tag_id, implied_by_tag_ids ) in display_tag_ids_to_implied_by_tag_ids.items():
+            for ( display_tag_id, tag_ids_that_imply_it ) in display_tag_ids_to_tag_ids_that_imply_them.items():
                 
-                other_implied_by_tag_ids = set( implied_by_tag_ids )
-                other_implied_by_tag_ids.discard( storage_tag_id )
+                other_tag_ids_that_imply_it = set( tag_ids_that_imply_it )
+                other_tag_ids_that_imply_it.discard( storage_tag_id )
                 
                 # get the count of current that are tagged by storage_tag_id but not tagged by any of the other implications
                 
-                num_rescindable = self.GetWithAndWithoutTagsForFilesFileCount( HC.CONTENT_STATUS_PENDING, tag_service_id, ( storage_tag_id, ), other_implied_by_tag_ids, hash_ids, temp_hash_ids_table_name, file_service_ids_to_hash_ids )
+                num_rescindable = self.GetWithAndWithoutTagsForFilesFileCount( HC.CONTENT_STATUS_PENDING, tag_service_id, ( storage_tag_id, ), other_tag_ids_that_imply_it, hash_ids, temp_hash_ids_table_name, file_service_ids_to_hash_ids )
                 
                 if num_rescindable > 0:
                     
