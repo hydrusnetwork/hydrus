@@ -1311,6 +1311,7 @@ default_column_list_sort_lookup[ COLUMN_LIST_KEY_TO_VALUE.ID ] = ( COLUMN_LIST_K
 
 #
 
+# defunct
 class COLUMN_LIST_STRING_CONVERTER_CONVERSIONS( COLUMN_LIST_DEFINITION ):
     
     ID = 60

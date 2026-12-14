@@ -42,7 +42,9 @@ class StringConverterButton( ClientGUICommon.BetterButton ):
         
         with ClientGUITopLevelWindowsPanels.DialogEdit( self, 'edit string converter', frame_key = 'deeply_nested_dialog' ) as dlg:
             
-            panel = ClientGUIStringPanels.EditStringConverterPanel( dlg, self._string_converter, example_string_override = self._example_string_override )
+            test_data = ClientParsing.ParsingTestData( {}, [ self._example_string_override ] )
+            
+            panel = ClientGUIStringPanels.EditStringConverterPanel( dlg, self._string_converter, test_data = test_data )
             
             dlg.SetPanel( panel )
             

@@ -45,6 +45,7 @@ from hydrus.client.importing import ClientImportSubscriptionQuery
 from hydrus.client.importing import ClientImportSubscriptionLegacy # keep this here so the serialisable stuff is registered, it has to be imported somewhere
 from hydrus.client.importing.options import ImportOptionsConstants as IOC
 from hydrus.client.importing.options import ImportOptionsContainer
+from hydrus.client.parsing import ClientParsing
 
 def DoAliveOrDeadCheck( win: QW.QWidget, subscriptions: collections.abc.Collection[ ClientImportSubscriptions.Subscription ], query_headers: collections.abc.Collection[ ClientImportSubscriptionQuery.SubscriptionQueryHeader ] ):
     
@@ -942,8 +943,9 @@ class EditSubscriptionPanel( ClientGUIScrolledPanels.EditPanel ):
         
         with ClientGUITopLevelWindowsPanels.DialogEdit( self, 'edit string converter', frame_key = 'deeply_nested_dialog' ) as dlg:
             
-            # TODO: OK update this guy to take multiple example strings in its override, and/or an updated test data object yeah
-            panel = ClientGUIStringPanels.EditStringConverterPanel( dlg, string_converter, example_string_override = query_texts[0] )
+            test_data = ClientParsing.ParsingTestData( {}, query_texts )
+            
+            panel = ClientGUIStringPanels.EditStringConverterPanel( dlg, string_converter, test_data = test_data )
             
             dlg.SetPanel( panel )
             
@@ -951,10 +953,9 @@ class EditSubscriptionPanel( ClientGUIScrolledPanels.EditPanel ):
                 
                 final_string_converter = panel.GetValue()
                 
+                all_query_summary_strings = []
+                
                 try:
-                    
-                    summary = 'Does this look correct?'
-                    summary += '\n'
                     
                     existing_lower_query_texts = set( self._GetCurrentLowerQueryTextsToHumanNames().keys() )
                     
@@ -964,13 +965,18 @@ class EditSubscriptionPanel( ClientGUIScrolledPanels.EditPanel ):
                         
                         edited_query_text = final_string_converter.Convert( query_text )
                         
-                        summary += '\n'
-                        summary += f'{query_text} -> {edited_query_text}'
+                        query_summary_string = f'"{query_text}" -> "{edited_query_text}"'
                         
-                        if edited_query_text != query_text and edited_query_text.lower() in existing_lower_query_texts:
+                        if edited_query_text == '':
                             
-                            summary += ' (LOOKS LIKE A DUPLICATE NAME CONFLICT!)'
+                            query_summary_string += ' (LOOKS EMPTY!!)'
                             
+                        elif edited_query_text != query_text and edited_query_text.lower() in existing_lower_query_texts:
+                            
+                            query_summary_string += ' (LOOKS LIKE A DUPLICATE NAME CONFLICT!)'
+                            
+                        
+                        all_query_summary_strings.append( query_summary_string )
                         
                         existing_lower_query_texts.add( edited_query_text.lower() )
                         
@@ -981,6 +987,17 @@ class EditSubscriptionPanel( ClientGUIScrolledPanels.EditPanel ):
                     
                     return
                     
+                
+                if len( all_query_summary_strings ) > 10:
+                    
+                    num_extra = len( all_query_summary_strings ) - 10
+                    all_query_summary_strings = all_query_summary_strings[:10]
+                    all_query_summary_strings.append( f'...and {HydrusNumbers.ToHumanInt(num_extra)} more' )
+                    
+                
+                summary = 'Does this look correct?'
+                summary += '\n\n'
+                summary += '\n'.join( all_query_summary_strings )
                 
                 result = ClientGUIDialogsQuick.GetYesNo( self, summary, yes_label = 'do it', no_label = 'forget it' )
                 
@@ -994,9 +1011,15 @@ class EditSubscriptionPanel( ClientGUIScrolledPanels.EditPanel ):
                         
                         edited_query_text = final_string_converter.Convert( query_text )
                         
-                        if edited_query_text != query_text and edited_query_text.lower() in existing_lower_query_texts:
+                        if edited_query_text == '':
                             
-                            ClientGUIDialogsMessage.ShowWarning( self, f'Sorry, the conversion of {query_text} -> {edited_query_text} could not happen, because that query text already exists! Breaking out now.' )
+                            ClientGUIDialogsMessage.ShowWarning( self, f'Sorry, the conversion of "{query_text}" make an empty string! Breaking out now.' )
+                            
+                            break
+                            
+                        elif edited_query_text != query_text and edited_query_text.lower() in existing_lower_query_texts:
+                            
+                            ClientGUIDialogsMessage.ShowWarning( self, f'Sorry, the conversion of "{query_text}" -> "{edited_query_text}" could not happen, because that edited query text already exists! Breaking out now.' )
                             
                             break
                             

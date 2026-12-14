@@ -1050,6 +1050,11 @@ class AddEditDeleteListBox( QW.QWidget ):
         return self._listbox.GetData( only_selected = only_selected )
         
     
+    def GetSelectedIndices( self ):
+        
+        return self._listbox.GetSelectedIndices()
+        
+    
     def GetValue( self ):
         
         return self.GetData()
@@ -1074,6 +1079,7 @@ class QueueListBox( QW.QWidget ):
     listBoxContentsDeleted = QC.Signal()
     listBoxOrderChanged = QC.Signal()
     listBoxChanged = QC.Signal()
+    listBoxSelected = QC.Signal()
     
     def __init__( self, parent, height_num_chars, data_to_pretty_callable, add_callable = None, edit_callable = None, paste_callable = None ):
         
@@ -1092,10 +1098,14 @@ class QueueListBox( QW.QWidget ):
         self._listbox.setSelectionMode( QW.QAbstractItemView.SelectionMode.ExtendedSelection )
         
         self._up_button = ClientGUICommon.BetterButton( self, '\u2191', self._Up )
-        
         self._delete_button = ClientGUICommon.BetterButton( self, 'X', self._Delete )
-        
         self._down_button = ClientGUICommon.BetterButton( self, '\u2193', self._Down )
+        
+        little_button_width = ClientGUIFunctions.ConvertTextToPixelWidth( self._up_button, 3 )
+        
+        self._up_button.setFixedWidth( little_button_width )
+        self._delete_button.setFixedWidth( little_button_width )
+        self._down_button.setFixedWidth( little_button_width )
         
         self._add_button = ClientGUICommon.BetterButton( self, 'add', self._Add )
         self._paste_button = ClientGUICommon.IconButton( self, CC.global_icons().paste, self._Paste )
@@ -1153,8 +1163,6 @@ class QueueListBox( QW.QWidget ):
         
         #
         
-        self._listbox.itemSelectionChanged.connect( self._UpdateButtons )
-        
         if self._edit_callable is not None:
             
             self._listbox.itemDoubleClicked.connect( self._Edit )
@@ -1163,6 +1171,9 @@ class QueueListBox( QW.QWidget ):
             
             self._listbox.itemDoubleClicked.connect( self._Delete )
             
+        
+        self._listbox.itemSelectionChanged.connect( self._UpdateButtons )
+        self._listbox.itemSelectionChanged.connect( self.listBoxSelected )
         
         self._UpdateButtons()
         
@@ -1205,6 +1216,8 @@ class QueueListBox( QW.QWidget ):
             return
             
         
+        earliest_selection_index = min( self._listbox.GetSelectedIndices() )
+        
         from hydrus.client.gui import ClientGUIDialogsQuick
         
         result = ClientGUIDialogsQuick.GetYesNo( self, 'Remove {} selected?'.format( HydrusNumbers.ToHumanInt( num_selected ) ) )
@@ -1216,6 +1229,15 @@ class QueueListBox( QW.QWidget ):
             self.listBoxContentsChanged.emit()
             self.listBoxContentsDeleted.emit()
             self.listBoxChanged.emit()
+            
+            if self._listbox.count() > earliest_selection_index:
+                
+                self._listbox.item( earliest_selection_index ).setSelected( True )
+                
+            elif earliest_selection_index > 0:
+                
+                self._listbox.item( earliest_selection_index - 1 ).setSelected( True )
+                
             
         
     
@@ -1637,6 +1659,11 @@ class QueueListBox( QW.QWidget ):
         return self._listbox.GetData( only_selected = only_selected )
         
     
+    def GetSelectedIndices( self ):
+        
+        return self._listbox.GetSelectedIndices()
+        
+    
     def Pop( self ):
         
         if self._listbox.count() == 0:
@@ -1645,6 +1672,21 @@ class QueueListBox( QW.QWidget ):
             
         
         return self._listbox.PopData( 0 )
+        
+    
+    def SelectTopItemIfYouCan( self ):
+        
+        if self._listbox.count() > 0:
+            
+            selected_indices = self._listbox.GetSelectedIndices()
+            
+            for index in selected_indices:
+                
+                self._listbox.item( index ).setSelected( False )
+                
+            
+            self._listbox.item( 0 ).setSelected( True )
+            
         
     
     def SetData( self, datas ):

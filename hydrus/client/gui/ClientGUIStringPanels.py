@@ -1,4 +1,3 @@
-import collections.abc
 import re
 import typing
 
@@ -17,8 +16,6 @@ from hydrus.client.gui import ClientGUIFunctions
 from hydrus.client.gui import ClientGUITopLevelWindowsPanels
 from hydrus.client.gui import QtPorting as QP
 from hydrus.client.gui.lists import ClientGUIListBoxes
-from hydrus.client.gui.lists import ClientGUIListConstants as CGLC
-from hydrus.client.gui.lists import ClientGUIListCtrl
 from hydrus.client.gui.metadata import ClientGUITagFilter
 from hydrus.client.gui.panels import ClientGUIScrolledPanels
 from hydrus.client.gui.widgets import ClientGUICommon
@@ -27,144 +24,131 @@ from hydrus.client.parsing import ClientParsing
 
 NO_RESULTS_TEXT = 'no results'
 
-class MultilineStringConversionTestPanel( QW.QWidget ):
+class SingleStringTestPanel( QW.QWidget ):
     
-    textSelected = QC.Signal( str )
-    
-    def __init__( self, parent: QW.QWidget, string_processor: ClientStrings.StringProcessor ):
+    def __init__( self, parent: QW.QWidget, string_processing_step: ClientStrings.StringProcessingStep ):
         
         super().__init__( parent )
         
-        self._string_processor = string_processor
+        self._string_processing_step = string_processing_step
         
-        self._test_data = ClientGUIListBoxes.BetterQListWidget( self )
-        
-        self._test_data.setSelectionMode( QW.QAbstractItemView.SelectionMode.SingleSelection )
-        
-        self._result_data = ClientGUIListBoxes.BetterQListWidget( self )
-        
-        self._result_data.setSelectionMode( QW.QAbstractItemView.SelectionMode.NoSelection )
-        
-        #
-        
-        left_vbox = QP.VBoxLayout()
-        right_vbox = QP.VBoxLayout()
-        
-        QP.AddToLayout( left_vbox, ClientGUICommon.BetterStaticText( self, label = 'starting strings' ), CC.FLAGS_CENTER )
-        QP.AddToLayout( left_vbox, self._test_data, CC.FLAGS_EXPAND_BOTH_WAYS )
-        QP.AddToLayout( right_vbox, ClientGUICommon.BetterStaticText( self, label = 'processed strings' ), CC.FLAGS_CENTER )
-        QP.AddToLayout( right_vbox, self._result_data, CC.FLAGS_EXPAND_BOTH_WAYS )
-        
-        hbox = QP.HBoxLayout()
-        
-        QP.AddToLayout( hbox, left_vbox, CC.FLAGS_EXPAND_SIZER_BOTH_WAYS )
-        QP.AddToLayout( hbox, right_vbox, CC.FLAGS_EXPAND_SIZER_BOTH_WAYS )
-        
-        self.setLayout( hbox )
-        
-        self._test_data.itemSelectionChanged.connect( self.EventSelection )
-        
-    
-    def _GetStartingTexts( self ):
-        
-        return [ self._test_data.item( i ).data( QC.Qt.ItemDataRole.UserRole ) for i in range( self._test_data.count() ) ]
+        # subclass is obligated to actually populate widgets
         
     
     def _UpdateResults( self ):
         
-        texts = self._GetStartingTexts()
+        raise NotImplementedError()
         
-        try:
-            
-            results = self._string_processor.ProcessStrings( texts )
-            
-        except HydrusExceptions.ParseException as e:
-            
-            results = [ 'error in processing: {}'.format( e ) ]
-            
+    
+    def GetBestCurrentExampleText( self ):
         
-        self._result_data.clear()
+        raise NotImplementedError()
         
-        for ( insertion_index, result ) in enumerate( results ):
+    
+    def SetStringProcessingStep( self, string_processing_step: ClientStrings.StringProcessingStep ):
+        
+        self._string_processing_step = string_processing_step
+        
+        self._UpdateResults()
+        
+    
+    def SetExampleString( self, example_string: str ):
+        
+        # TODO: We'll have to figure something out for string joiners, like setting example string and test data and then figuring out which 'pair' or whatever we are looking at
+        raise NotImplementedError()
+        
+    
+
+class SingleStringTestPanelStringConverter( SingleStringTestPanel ):
+    
+    def __init__( self, parent: QW.QWidget, string_converter: ClientStrings.StringConverter ):
+        
+        super().__init__( parent, string_converter )
+        
+        self._example_string = QW.QLineEdit( self )
+        
+        self._example_conversion_results = ClientGUIListBoxes.BetterQListWidget( self )
+        
+        self._example_conversion_results.setSelectionMode( QW.QAbstractItemView.SelectionMode.NoSelection )
+        
+        #
+        
+        vbox = QP.VBoxLayout()
+        
+        QP.AddToLayout( vbox, ClientGUICommon.BetterStaticText( self, label = 'single example string' ), CC.FLAGS_CENTER )
+        QP.AddToLayout( vbox, self._example_string, CC.FLAGS_EXPAND_SIZER_PERPENDICULAR )
+        QP.AddToLayout( vbox, ClientGUICommon.BetterStaticText( self, label = 'results for each step' ), CC.FLAGS_CENTER )
+        QP.AddToLayout( vbox, self._example_conversion_results, CC.FLAGS_EXPAND_BOTH_WAYS )
+        
+        self.setLayout( vbox )
+        
+        self._example_string.textChanged.connect( self._UpdateResults )
+        
+    
+    def _UpdateResults( self ):
+        
+        self._string_processing_step = typing.cast( ClientStrings.StringConverter, self._string_processing_step )
+        
+        conversions = self._string_processing_step.GetConversions()
+        
+        self._example_conversion_results.clear()
+        
+        example_string = self._example_string.text()
+        
+        stop_now = False
+        
+        for i in range( len( conversions ) ):
+            
+            try:
+                
+                result = self._string_processing_step.Convert( example_string, max_steps_allowed = i + 1 )
+                
+            except Exception as e:
+                
+                result = 'error: {}'.format( repr( e ) )
+                
+                stop_now = True
+                
             
             item = QW.QListWidgetItem()
             
             item.setText( result )
             item.setData( QC.Qt.ItemDataRole.UserRole, result )
             
-            self._result_data.insertItem( insertion_index, item )
+            self._example_conversion_results.addItem( item )
+            
+            if stop_now:
+                
+                break
+                
             
         
     
-    def EventSelection( self ):
+    def GetBestCurrentExampleText( self ):
         
-        items = self._test_data.selectedItems()
+        result = self._example_string.text()
         
-        if len( items ) == 1:
+        if result == '':
             
-            ( list_widget_item, ) = items
+            raise HydrusExceptions.DataMissing()
             
-            text = list_widget_item.data( QC.Qt.ItemDataRole.UserRole )
-            
-            self.textSelected.emit( text )
-            
+        
+        return result
         
     
-    def GetResultTexts( self, step_index ):
+    def SetExampleString( self, example_string: str ):
         
-        texts = self._GetStartingTexts()
-        
-        try:
-            
-            results = self._string_processor.ProcessStrings( texts, max_steps_allowed = step_index + 1 )
-            
-        except Exception as e:
-            
-            results = []
-            
-        
-        return results
-        
-    
-    def SetStringProcessor( self, string_processor: ClientStrings.StringProcessor ):
-        
-        self._string_processor = string_processor
+        self._example_string.setText( example_string )
         
         self._UpdateResults()
         
     
-    def SetTestData( self, test_data: ClientParsing.ParsingTestData ):
-        
-        self._test_data.clear()
-        
-        for ( insertion_index, text ) in enumerate( test_data.texts ):
-            
-            item = QW.QListWidgetItem()
-            
-            item.setText( text )
-            item.setData( QC.Qt.ItemDataRole.UserRole, text )
-            
-            self._test_data.insertItem( insertion_index, item )
-            
-        
-        self._UpdateResults()
-        
-        if len( test_data.texts ) > 0:
-            
-            self._test_data.item( 0 ).setSelected( False )
-            self._test_data.item( 0 ).setSelected( True )
-            
-            #self.textSelected.emit( self._test_data.item( 0 ).data( QC.Qt.ItemDataRole.UserRole ) )
-            
-        
-    
-class SingleStringConversionTestPanel( QW.QWidget ):
+
+class SingleStringTestPanelStringProcessor( SingleStringTestPanel ):
     
     def __init__( self, parent: QW.QWidget, string_processor: ClientStrings.StringProcessor ):
         
-        super().__init__( parent )
-        
-        self._string_processor = string_processor
+        super().__init__( parent, string_processor )
         
         self._example_string = QW.QLineEdit( self )
         
@@ -186,7 +170,9 @@ class SingleStringConversionTestPanel( QW.QWidget ):
     
     def _UpdateResults( self ):
         
-        processing_steps = self._string_processor.GetProcessingSteps()
+        self._string_processing_step = typing.cast( ClientStrings.StringProcessor, self._string_processing_step )
+        
+        processing_steps = self._string_processing_step.GetProcessingSteps()
         
         current_selected_index = self._example_results.currentIndex()
         
@@ -196,16 +182,13 @@ class SingleStringConversionTestPanel( QW.QWidget ):
         
         stop_now = False
         
+        # yo slicers will say 'select the 5th item', which has no _real_ meaning in the single text test context. no-op is fine as long as we say it
+        
         for i in range( len( processing_steps ) ):
-            
-            if isinstance( processing_steps[i], ClientStrings.StringSlicer ):
-                
-                continue
-                
             
             try:
                 
-                results = self._string_processor.ProcessStrings( [ example_string ], max_steps_allowed = i + 1, no_slicing = True )
+                results = self._string_processing_step.ProcessStrings( [ example_string ], max_steps_allowed = i + 1, no_slicing = True )
                 
             except Exception as e:
                 
@@ -236,7 +219,14 @@ class SingleStringConversionTestPanel( QW.QWidget ):
                     
                 
             
-            tab_label = '{} ({})'.format( processing_steps[i].ToString( simple = True ), HydrusNumbers.ToHumanInt( len( results ) ) )
+            if isinstance( processing_steps[i], ClientStrings.StringSlicer ):
+                
+                tab_label = 'selector/slicer (no-op here)'
+                
+            else:
+                
+                tab_label = '{} ({})'.format( processing_steps[i].ToString( simple = True ), HydrusNumbers.ToHumanInt( len( results ) ) )
+                
             
             self._example_results.addTab( results_list, tab_label )
             
@@ -252,51 +242,16 @@ class SingleStringConversionTestPanel( QW.QWidget ):
             
         
     
-    def GetResultText( self, step_index: int ):
+    def GetBestCurrentExampleText( self ):
         
-        example_text = self._example_string.text()
+        result = self._example_string.text()
         
-        if 0 < step_index < self._example_results.count() + 1:
+        if result == '':
             
-            try:
-                
-                list_widget: ClientGUIListBoxes.BetterQListWidget = self._example_results.widget( step_index - 1 )
-                
-                t = list_widget.item( 0 ).text()
-                
-                if t != NO_RESULTS_TEXT:
-                    
-                    example_text = t
-                    
-                
-            except Exception as e:
-                
-                pass
-                
+            raise HydrusExceptions.DataMissing()
             
         
-        return example_text
-        
-    
-    def GetStartingText( self ):
-        
-        return self._example_string.text()
-        
-    
-    def SetStringProcessor( self, string_processor: ClientStrings.StringProcessor ):
-        
-        self._string_processor = string_processor
-        
-        if True in ( isinstance( processing_step, ClientStrings.StringSlicer ) for processing_step in self._string_processor.GetProcessingSteps() ):
-            
-            self.setToolTip( ClientGUIFunctions.WrapToolTip( 'String Slicing is ignored here.' ) )
-            
-        else:
-            
-            self.setToolTip( ClientGUIFunctions.WrapToolTip( '' ) )
-            
-        
-        self._UpdateResults()
+        return result
         
     
     def SetExampleString( self, example_string: str ):
@@ -306,71 +261,263 @@ class SingleStringConversionTestPanel( QW.QWidget ):
         self._UpdateResults()
         
     
-class EditStringConverterPanel( ClientGUIScrolledPanels.EditPanel ):
+
+class MultilineStringTestPanel( QW.QWidget ):
     
-    def __init__( self, parent: QW.QWidget, string_converter: ClientStrings.StringConverter, example_string_override = None ):
+    textSelected = QC.Signal( str )
+    
+    def __init__( self, parent: QW.QWidget, string_processing_step: ClientStrings.StringProcessingStep ):
         
         super().__init__( parent )
         
-        conversions_panel = ClientGUIListCtrl.BetterListCtrlPanel( self )
+        self._string_processing_step = string_processing_step
         
-        model: ClientGUIListCtrl.HydrusListItemModel[ tuple[ int, int, typing.Any ] ] = ClientGUIListCtrl.HydrusListItemModel( self, CGLC.COLUMN_LIST_STRING_CONVERTER_CONVERSIONS.ID, self._ConvertConversionToDisplayTuple, self._ConvertConversionToSortTuple )
+        self._test_data_example_texts_list = ClientGUIListBoxes.QueueListBox( self, 6, str, self._AddExampleString, self._EditExampleString )
         
-        # TODO: this thing seems crazy and probably should be a queuelistbox or whatever instead of a multi-column list!!
-        # I'm doing all sorts of moveup/down and other adjustments to our # here, but who cares about displaying and maintaining that--there is only one appropriate sort
+        self._result_data = ClientGUIListBoxes.BetterQListWidget( self )
+        
+        self._result_data.setSelectionMode( QW.QAbstractItemView.SelectionMode.NoSelection )
+        
+        #
+        
+        left_vbox = QP.VBoxLayout()
+        right_vbox = QP.VBoxLayout()
+        
+        QP.AddToLayout( left_vbox, ClientGUICommon.BetterStaticText( self, label = 'starting strings' ), CC.FLAGS_CENTER )
+        QP.AddToLayout( left_vbox, self._test_data_example_texts_list, CC.FLAGS_EXPAND_BOTH_WAYS )
+        QP.AddToLayout( right_vbox, ClientGUICommon.BetterStaticText( self, label = 'processed strings' ), CC.FLAGS_CENTER )
+        QP.AddToLayout( right_vbox, self._result_data, CC.FLAGS_EXPAND_BOTH_WAYS )
+        
+        multiline_hbox = QP.HBoxLayout()
+        
+        QP.AddToLayout( multiline_hbox, left_vbox, CC.FLAGS_EXPAND_SIZER_BOTH_WAYS )
+        QP.AddToLayout( multiline_hbox, right_vbox, CC.FLAGS_EXPAND_SIZER_BOTH_WAYS )
+        
+        self._single_text_test_panel = self._GenerateSingleTextTestPanel()
+        
+        hbox = QP.HBoxLayout()
+        
+        QP.AddToLayout( hbox, multiline_hbox, CC.FLAGS_EXPAND_SIZER_BOTH_WAYS )
+        QP.AddToLayout( hbox, self._single_text_test_panel, CC.FLAGS_EXPAND_SIZER_BOTH_WAYS )
+        
+        self.setLayout( hbox )
+        
+        self._test_data_example_texts_list.listBoxSelected.connect( self.EventSelection )
+        
+        self._test_data_example_texts_list.listBoxContentsChanged.connect( self._UpdateResults )
+        self._test_data_example_texts_list.listBoxContentsDeleted.connect( self._UpdateResults )
+        self._test_data_example_texts_list.listBoxOrderChanged.connect( self._UpdateResults )
+        
+        self.textSelected.connect( self._single_text_test_panel.SetExampleString )
+        
+    
+    def _AddExampleString( self ):
+        
+        try:
+            
+            example_string = ClientGUIDialogsQuick.EnterText( self, 'enter the example string' )
+            
+        except HydrusExceptions.CancelledException:
+            
+            raise
+            
+        
+        return example_string
+        
+    
+    def _EditExampleString( self, example_string ):
+        
+        try:
+            
+            edited_example_string = ClientGUIDialogsQuick.EnterText( self, 'edit the example string', default = example_string )
+            
+        except HydrusExceptions.CancelledException:
+            
+            raise
+            
+        
+        return edited_example_string
+        
+    
+    def _GenerateSingleTextTestPanel( self ) -> SingleStringTestPanel:
+        
+        raise NotImplementedError()
+        
+    
+    def _GetMultilineResults( self, texts: list[ str ] ) -> list[ str ]:
+        
+        raise NotImplementedError()
+        
+    
+    def _GetStartingTexts( self ) -> list[ str ]:
+        
+        return self._test_data_example_texts_list.GetData()
+        
+    
+    def _UpdateResults( self ):
+        
+        texts = self._GetStartingTexts()
+        
+        try:
+            
+            results = self._GetMultilineResults( texts )
+            
+        except HydrusExceptions.ParseException as e:
+            
+            results = [ f'error in processing: {e}' ]
+            
+        
+        self._result_data.clear()
+        
+        for ( insertion_index, result ) in enumerate( results ):
+            
+            item = QW.QListWidgetItem()
+            
+            item.setText( result )
+            item.setData( QC.Qt.ItemDataRole.UserRole, result )
+            
+            self._result_data.insertItem( insertion_index, item )
+            
+        
+    
+    def EventSelection( self ):
+        
+        texts = self._test_data_example_texts_list.GetData( only_selected = True )
+        
+        if len( texts ) == 1:
+            
+            text = texts[0]
+            
+            self.textSelected.emit( text )
+            
+        
+    
+    def GetBestCurrentExampleText( self ) -> str:
+        
+        try:
+            
+            return self._single_text_test_panel.GetBestCurrentExampleText()
+            
+        except HydrusExceptions.DataMissing:
+            
+            starting_texts = self._GetStartingTexts()
+            
+            if len( starting_texts ) > 0:
+                
+                return starting_texts[ 0 ]
+                
+            else:
+                
+                return 'example text'
+                
+            
+        
+    
+    def GetStartingTexts( self ) -> list[ str ]:
+        
+        return self._GetStartingTexts()
+        
+    
+    def SetStringProcessingStep( self, string_processing_step: ClientStrings.StringProcessingStep ):
+        
+        self._string_processing_step = string_processing_step
+        
+        self._single_text_test_panel.SetStringProcessingStep( self._string_processing_step )
+        
+        self._UpdateResults()
+        
+    
+    def SetTestData( self, test_data: ClientParsing.ParsingTestData ):
+        
+        self._test_data_example_texts_list.SetData( [] )
+        
+        self._test_data_example_texts_list.SetData( test_data.texts )
+        
+        self._UpdateResults()
+        
+        if len( test_data.texts ) > 0:
+            
+            self._test_data_example_texts_list.SelectTopItemIfYouCan()
+            
+        
+    
+
+class MultilineStringTestPanelStringConverter( MultilineStringTestPanel ):
+    
+    def __init__( self, parent: QW.QWidget, string_converter: ClientStrings.StringConverter ):
+        
+        super().__init__( parent, string_converter )
+        
+    
+    def _GenerateSingleTextTestPanel( self ) -> SingleStringTestPanel:
+        
+        self._string_processing_step = typing.cast( ClientStrings.StringConverter, self._string_processing_step )
+        
+        return SingleStringTestPanelStringConverter( self, self._string_processing_step )
+        
+    
+    def _GetMultilineResults( self, texts: list[ str ] ) -> list[ str ]:
+        
+        self._string_processing_step = typing.cast( ClientStrings.StringConverter, self._string_processing_step )
+        
+        return [ self._string_processing_step.Convert( text ) for text in texts ]
+        
+    
+
+class MultilineStringTestPanelStringProcessor( MultilineStringTestPanel ):
+    
+    def __init__( self, parent: QW.QWidget, string_processor: ClientStrings.StringProcessor ):
+        
+        super().__init__( parent, string_processor )
+        
+    
+    def _GenerateSingleTextTestPanel( self ) -> SingleStringTestPanel:
+        
+        self._string_processing_step = typing.cast( ClientStrings.StringProcessor, self._string_processing_step )
+        
+        return SingleStringTestPanelStringProcessor( self, self._string_processing_step )
+        
+    
+    def _GetMultilineResults( self, texts: list[ str ] ) -> list[ str ]:
+        
+        self._string_processing_step = typing.cast( ClientStrings.StringProcessor, self._string_processing_step )
+        
+        return self._string_processing_step.ProcessStrings( texts )
+        
+    
+
+class EditStringConverterPanel( ClientGUIScrolledPanels.EditPanel ):
+    
+    def __init__( self, parent: QW.QWidget, string_converter: ClientStrings.StringConverter, test_data: ClientParsing.ParsingTestData | None = None ):
+        
+        if test_data is None or len( test_data.texts ) == 0:
+            
+            test_data = ClientParsing.ParsingTestData( {}, [ string_converter.example_string ] )
+            
+        
+        super().__init__( parent )
         
         # TODO: Yo, if I converted the conversion steps to their own serialisable object, this guy could have import/export/duplicate buttons nice and easy
-        self._conversions = ClientGUIListCtrl.BetterListCtrlTreeView( conversions_panel, 6, model, delete_key_callback = self._DeleteConversion, activation_callback = self._EditConversion, max_height_num_chars = 12 )
+        self._conversions_list = ClientGUIListBoxes.QueueListBox( self, 6, self._ConvertConversionToPretty, self._AddConversion, self._EditConversion )
         
-        conversions_panel.SetListCtrl( self._conversions )
-        
-        conversions_panel.AddButton( 'add', self._AddConversion )
-        conversions_panel.AddButton( 'edit', self._EditConversion, enabled_only_on_single_selection = True )
-        conversions_panel.AddDeleteButton()
-        
-        conversions_panel.AddSeparator()
-        
-        conversions_panel.AddButton( 'move up', self._MoveUp, enabled_check_func = self._CanMoveUp )
-        conversions_panel.AddButton( 'move down', self._MoveDown, enabled_check_func = self._CanMoveDown )
-        
-        self._example_string = QW.QLineEdit( self )
+        self._multiline_test_panel = MultilineStringTestPanelStringConverter( self, string_converter )
         
         #
         
-        self._conversions.AddDatas( [ ( i + 1, conversion_type, data ) for ( i, ( conversion_type, data ) ) in enumerate( string_converter.conversions ) ] )
+        self._conversions_list.AddDatas( string_converter.conversions )
         
-        if example_string_override is None:
-            
-            self._example_string.setText( string_converter.example_string )
-            
-        else:
-            
-            self._example_string.setText( example_string_override )
-            
-        
-        self._conversions.UpdateDatas() # to refresh, now they are all in the list
-        
-        self._conversions.Sort()
+        self._multiline_test_panel.SetTestData( test_data )
         
         #
-        
-        rows = []
-        
-        rows.append( ( 'example string: ', self._example_string ) )
-        
-        gridbox = ClientGUICommon.WrapInGrid( self, rows )
         
         vbox = QP.VBoxLayout()
         
-        QP.AddToLayout( vbox, conversions_panel, CC.FLAGS_EXPAND_BOTH_WAYS )
-        QP.AddToLayout( vbox, gridbox, CC.FLAGS_EXPAND_SIZER_PERPENDICULAR )
-        vbox.addStretch( 0 )
+        QP.AddToLayout( vbox, self._conversions_list, CC.FLAGS_EXPAND_BOTH_WAYS )
+        QP.AddToLayout( vbox, self._multiline_test_panel, CC.FLAGS_EXPAND_BOTH_WAYS )
         
         self.widget().setLayout( vbox )
         
-        #
-        
-        self._example_string.textChanged.connect( self.EventUpdate )
+        self._conversions_list.listBoxChanged.connect( self._UpdateControls )
         
     
     def _AddConversion( self ):
@@ -379,11 +526,15 @@ class EditStringConverterPanel( ClientGUIScrolledPanels.EditPanel ):
             
             default_string_converter = CG.client_controller.new_options.GetRawSerialisable( 'last_used_string_conversion_step' )
             
-            default_conversions = default_string_converter.GetConversions()
+            default_conversions = default_string_converter.conversions
             
             if len( default_conversions ) > 0:
                 
                 ( conversion_type, data ) = default_conversions[0]
+                
+            else:
+                
+                raise Exception()
                 
             
         except Exception as e:
@@ -396,11 +547,11 @@ class EditStringConverterPanel( ClientGUIScrolledPanels.EditPanel ):
             
             string_converter = self._GetValue()
             
-            example_string_at_this_point = string_converter.Convert( self._example_string.text() )
+            example_string_at_this_point = string_converter.Convert( self._multiline_test_panel.GetBestCurrentExampleText() )
             
         except Exception as e:
             
-            example_string_at_this_point = self._example_string.text()
+            example_string_at_this_point = self._multiline_test_panel.GetBestCurrentExampleText()
             
         
         with ClientGUITopLevelWindowsPanels.DialogEdit( self, 'edit conversion', frame_key = 'deeply_nested_dialog' ) as dlg:
@@ -411,76 +562,26 @@ class EditStringConverterPanel( ClientGUIScrolledPanels.EditPanel ):
             
             if dlg.exec() == QW.QDialog.DialogCode.Accepted:
                 
-                number = self._conversions.count() + 1
-                
                 ( conversion_type, data ) = panel.GetValue()
                 
                 new_default_string_converter = ClientStrings.StringConverter( conversions = [ ( conversion_type, data ) ] )
                 
                 CG.client_controller.new_options.SetRawSerialisable( 'last_used_string_conversion_step', new_default_string_converter )
                 
-                enumerated_conversion = ( number, conversion_type, data )
+                return ( conversion_type, data )
                 
-                self._conversions.AddData( enumerated_conversion, select_sort_and_scroll = True )
+            else:
+                
+                raise HydrusExceptions.CancelledException()
                 
             
-        
-        self._conversions.UpdateDatas() # need to refresh string after the insertion, so the new row can be included in the parsing calcs
         
     
-    def _CanMoveDown( self ):
+    def _ConvertConversionToPretty( self, conversion: tuple[ int, typing.Any ] ):
         
-        selected_data = self._conversions.GetData( only_selected = True )
+        ( conversion_type, data ) = conversion
         
-        if len( selected_data ) == 1:
-            
-            ( number, conversion_type, data ) = selected_data[0]
-            
-            if number < self._conversions.count():
-                
-                return True
-                
-            
-        
-        return False
-        
-    
-    def _CanMoveUp( self ):
-        
-        selected_data = self._conversions.GetData( only_selected = True )
-        
-        if len( selected_data ) == 1:
-            
-            ( number, conversion_type, data ) = selected_data[0]
-            
-            if number > 1:
-                
-                return True
-                
-            
-        
-        return False
-        
-    
-    def _ConvertConversionToDisplayTuple( self, conversion: tuple[ int, int, typing.Any ] ):
-        
-        ( number, conversion_type, data ) = conversion
-        
-        pretty_number = HydrusNumbers.ToHumanInt( number )
-        pretty_conversion = ClientStrings.StringConverter.ConversionToString( ( conversion_type, data ) )
-        
-        string_converter = self._GetValue()
-        
-        try:
-            
-            pretty_result = string_converter.Convert( self._example_string.text(), number )
-            
-        except HydrusExceptions.StringConvertException as e:
-            
-            pretty_result = str( e )
-            
-        
-        return ( pretty_number, pretty_conversion, pretty_result )
+        return ClientStrings.StringConverter.ConversionToString( ( conversion_type, data ) )
         
     
     def _ConvertConversionToSortTuple( self, conversion: tuple[ int, int, typing.Any ] ):
@@ -490,78 +591,31 @@ class EditStringConverterPanel( ClientGUIScrolledPanels.EditPanel ):
         return ( number, number, number )
         
     
-    def _DeleteConversion( self ):
+    def _EditConversion( self, row ):
         
-        if len( self._conversions.GetData( only_selected = True ) ) > 0:
-            
-            text = 'Delete all selected?'
-            
-            result = ClientGUIDialogsQuick.GetYesNo( self, text )
-            
-            if result == QW.QDialog.DialogCode.Accepted:
-                
-                self._conversions.DeleteSelected()
-                
-            
+        ( conversion_type, data ) = row
         
-        # now we need to shuffle up any missing numbers
-        
-        # aieeeeeee this is weird and bad--convert to a queuelistbox and delete this nonsense!
-        
-        num_rows = self._conversions.count()
-        
-        i = 1
-        search_i = i
-        
-        while i <= num_rows:
-            
-            try:
-                
-                old_conversion = self._GetConversion( search_i )
-                
-                if search_i != i:
-                    
-                    ( search_i, conversion_type, data ) = old_conversion
-                    
-                    new_conversion = ( i, conversion_type, data )
-                    
-                    self._conversions.ReplaceData( old_conversion, new_conversion )
-                    
-                
-                i += 1
-                search_i = i
-                
-            except HydrusExceptions.DataMissing:
-                
-                search_i += 1
-                
-            
-        
-        self._conversions.UpdateDatas()
-        
-        self._conversions.Sort()
-        
-    
-    def _EditConversion( self ):
-        
-        data_row = self._conversions.GetTopSelectedData()
-        
-        if data_row is None:
-            
-            return
-            
-        
-        ( number, conversion_type, data ) = data_row
+        # THIS IS IMPERFECT ON MULTI-SELECT BUT THEM'S THE BREAKS
+        selected_indices = self._conversions_list.GetSelectedIndices()
         
         try:
             
+            if len( selected_indices ) > 0:
+                
+                number = min( selected_indices ) + 1
+                
+            else:
+                
+                raise Exception()
+                
+            
             string_converter = self._GetValue()
             
-            example_string_at_this_point = string_converter.Convert( self._example_string.text(), number - 1 )
+            example_string_at_this_point = string_converter.Convert( self._multiline_test_panel.GetBestCurrentExampleText(), number - 1 )
             
         except Exception as e:
             
-            example_string_at_this_point = self._example_string.text()
+            example_string_at_this_point = self._multiline_test_panel.GetBestCurrentExampleText()
             
         
         with ClientGUITopLevelWindowsPanels.DialogEdit( self, 'edit conversion', frame_key = 'deeply_nested_dialog' ) as dlg:
@@ -578,92 +632,31 @@ class EditStringConverterPanel( ClientGUIScrolledPanels.EditPanel ):
                 
                 CG.client_controller.new_options.SetRawSerialisable( 'last_used_string_conversion_step', new_default_string_converter )
                 
-                new_data_row = ( number, conversion_type, data )
+                return ( conversion_type, data )
                 
-                self._conversions.ReplaceData( data_row, new_data_row, sort_and_scroll = True )
+            else:
                 
-            
-        
-        self._conversions.UpdateDatas()
-        
-    
-    def _GetConversion( self, desired_number ):
-        
-        for conversion in self._conversions.GetData():
-            
-            ( number, conversion_type, data ) = conversion
-            
-            if number == desired_number:
-                
-                return conversion
+                raise HydrusExceptions.CancelledException()
                 
             
-        
-        raise HydrusExceptions.DataMissing()
         
     
     def _GetValue( self ):
         
-        enumerated_conversions = sorted( self._conversions.GetData() )
+        conversions = self._conversions_list.GetData()
         
-        conversions = [ ( conversion_type, data ) for ( number, conversion_type, data ) in enumerated_conversions ]
-        
-        example_string = self._example_string.text()
+        example_string = self._multiline_test_panel.GetBestCurrentExampleText()
         
         string_converter = ClientStrings.StringConverter( conversions, example_string )
         
         return string_converter
         
     
-    def _MoveDown( self ):
+    def _UpdateControls( self ):
         
-        selected_conversion = self._conversions.GetData( only_selected = True )[0]
+        string_converter = self._GetValue()
         
-        ( number, conversion_type, data ) = selected_conversion
-        
-        swap_conversion = self._GetConversion( number + 1 )
-        
-        self._SwapConversions( selected_conversion, swap_conversion )
-        
-        self._conversions.UpdateDatas()
-        
-        self._conversions.Sort()
-        
-    
-    def _MoveUp( self ):
-        
-        selected_conversion = self._conversions.GetData( only_selected = True )[0]
-        
-        ( number, conversion_type, data ) = selected_conversion
-        
-        swap_conversion = self._GetConversion( number - 1 )
-        
-        self._SwapConversions( selected_conversion, swap_conversion )
-        
-        self._conversions.UpdateDatas()
-        
-        self._conversions.Sort()
-        
-    
-    def _SwapConversions( self, one, two ):
-        
-        ( number_1, conversion_type_1, data_1 ) = one
-        ( number_2, conversion_type_2, data_2 ) = two
-        
-        new_one = ( number_2, conversion_type_1, data_1 )
-        new_two = ( number_1, conversion_type_2, data_2 )
-        
-        replacement_tuples = [
-            ( one, new_one ),
-            ( two, new_two )
-        ]
-        
-        self._conversions.ReplaceDatas( replacement_tuples, sort_and_scroll = True )
-        
-    
-    def EventUpdate( self, text ):
-        
-        self._conversions.UpdateDatas()
+        self._multiline_test_panel.SetStringProcessingStep( string_converter )
         
     
     def GetValue( self ):
@@ -1190,11 +1183,11 @@ class EditStringConverterPanel( ClientGUIScrolledPanels.EditPanel ):
 
 class EditStringJoinerPanel( ClientGUIScrolledPanels.EditPanel ):
     
-    def __init__( self, parent, string_joiner: ClientStrings.StringJoiner, test_data: collections.abc.Sequence[ str ] | None = None ):
+    def __init__( self, parent, string_joiner: ClientStrings.StringJoiner, test_data: ClientParsing.ParsingTestData | None = None ):
         
         if test_data is None:
             
-            test_data = []
+            test_data = ClientParsing.ParsingTestData( {}, [] )
             
         
         super().__init__( parent )
@@ -1223,7 +1216,7 @@ class EditStringJoinerPanel( ClientGUIScrolledPanels.EditPanel ):
         
         #
         
-        for s in test_data:
+        for s in test_data.texts:
             
             self._example_strings.addItem( s )
             
@@ -1322,7 +1315,12 @@ class EditStringJoinerPanel( ClientGUIScrolledPanels.EditPanel ):
 
 class EditStringMatchPanel( ClientGUIScrolledPanels.EditPanel ):
     
-    def __init__( self, parent: QW.QWidget, string_match: ClientStrings.StringMatch, test_data = ClientParsing.ParsingTestData | None ):
+    def __init__( self, parent: QW.QWidget, string_match: ClientStrings.StringMatch, test_data: ClientParsing.ParsingTestData | None = None ):
+        
+        if test_data is None or len( test_data.texts ) == 0:
+            
+            test_data = ClientParsing.ParsingTestData( {}, [ string_match.GetExampleString() ] )
+            
         
         # TODO: make this a widget so I can embed it in other places without scrollbar fun
         # search all instances afterwards and fix whack layout flags. shouldn't have to expand since scrollbar is no longer in the way of min size calcs
@@ -1578,11 +1576,11 @@ SELECT_RANGE = 1
 
 class EditStringSlicerPanel( ClientGUIScrolledPanels.EditPanel ):
     
-    def __init__( self, parent, string_slicer: ClientStrings.StringSlicer, test_data: collections.abc.Sequence[ str ] | None = None ):
+    def __init__( self, parent, string_slicer: ClientStrings.StringSlicer, test_data: ClientParsing.ParsingTestData | None = None ):
         
         if test_data is None:
             
-            test_data = []
+            test_data = ClientParsing.ParsingTestData( {}, [] )
             
         
         super().__init__( parent )
@@ -1619,7 +1617,7 @@ class EditStringSlicerPanel( ClientGUIScrolledPanels.EditPanel ):
         
         #
         
-        for s in test_data:
+        for s in test_data.texts:
             
             self._example_strings.addItem( s )
             
@@ -1774,11 +1772,11 @@ class EditStringSlicerPanel( ClientGUIScrolledPanels.EditPanel ):
 
 class EditStringSorterPanel( ClientGUIScrolledPanels.EditPanel ):
     
-    def __init__( self, parent, string_sorter: ClientStrings.StringSorter, test_data: collections.abc.Sequence[ str ] | None = None ):
+    def __init__( self, parent, string_sorter: ClientStrings.StringSorter, test_data: ClientParsing.ParsingTestData | None = None ):
         
         if test_data is None:
             
-            test_data = []
+            test_data = ClientParsing.ParsingTestData( {}, [] )
             
         
         super().__init__( parent )
@@ -1815,7 +1813,7 @@ class EditStringSorterPanel( ClientGUIScrolledPanels.EditPanel ):
         
         #
         
-        for s in test_data:
+        for s in test_data.texts:
             
             self._example_strings.addItem( s )
             
@@ -1935,7 +1933,12 @@ class EditStringSorterPanel( ClientGUIScrolledPanels.EditPanel ):
 
 class EditStringSplitterPanel( ClientGUIScrolledPanels.EditPanel ):
     
-    def __init__( self, parent, string_splitter: ClientStrings.StringSplitter, example_string: str = '' ):
+    def __init__( self, parent, string_splitter: ClientStrings.StringSplitter, test_data: ClientParsing.ParsingTestData | None = None ):
+        
+        if test_data is None:
+            
+            test_data = ClientParsing.ParsingTestData( {}, [] )
+            
         
         super().__init__( parent )
         
@@ -1960,7 +1963,10 @@ class EditStringSplitterPanel( ClientGUIScrolledPanels.EditPanel ):
         
         #
         
-        self._example_string.setText( example_string )
+        if len( test_data.texts ) > 0:
+            
+            self._example_string.setText( test_data.texts[0] )
+            
         
         self.SetValue( string_splitter )
         
@@ -2074,6 +2080,11 @@ class EditStringTagFilterPanel( ClientGUIScrolledPanels.EditPanel ):
     
     def __init__( self, parent: QW.QWidget, string_tag_filter: ClientStrings.StringTagFilter, test_data: ClientParsing.ParsingTestData | None = None ):
         
+        if test_data is None:
+            
+            test_data = ClientParsing.ParsingTestData( {}, [] )
+            
+        
         super().__init__( parent )
         
         message = 'This works the same as any tag filter elsewhere in the program. Note that it converts your texts to valid hydrus tags, so everything is coming out lowercase with trimmed whitespace, and invalid tags will never pass.'
@@ -2088,12 +2099,9 @@ class EditStringTagFilterPanel( ClientGUIScrolledPanels.EditPanel ):
         
         #
         
-        if test_data is not None:
+        if len( test_data.texts ) > 0:
             
-            if len( test_data.texts ) > 0:
-                
-                self._example_string.setText( test_data.texts[0] )
-                
+            self._example_string.setText( test_data.texts[0] )
             
         
         #
@@ -2201,9 +2209,7 @@ class EditStringProcessorPanel( ClientGUIScrolledPanels.EditPanel ):
         
         self._example_panel = ClientGUICommon.StaticBox( self, 'test results' )
         
-        self._multiline_test_panel = MultilineStringConversionTestPanel( self._example_panel, string_processor )
-        
-        self._single_test_panel = SingleStringConversionTestPanel( self._example_panel, string_processor )
+        self._multiline_test_panel = MultilineStringTestPanelStringProcessor( self._example_panel, string_processor )
         
         #
         
@@ -2217,12 +2223,7 @@ class EditStringProcessorPanel( ClientGUIScrolledPanels.EditPanel ):
         
         #
         
-        example_hbox = QP.HBoxLayout()
-        
-        QP.AddToLayout( example_hbox, self._multiline_test_panel, CC.FLAGS_EXPAND_BOTH_WAYS )
-        QP.AddToLayout( example_hbox, self._single_test_panel, CC.FLAGS_EXPAND_SIZER_BOTH_WAYS )
-        
-        self._example_panel.Add( example_hbox, CC.FLAGS_EXPAND_SIZER_BOTH_WAYS )
+        self._example_panel.Add( self._multiline_test_panel, CC.FLAGS_EXPAND_SIZER_BOTH_WAYS )
         
         vbox = QP.VBoxLayout()
         
@@ -2234,8 +2235,6 @@ class EditStringProcessorPanel( ClientGUIScrolledPanels.EditPanel ):
         #
         
         self._processing_steps.listBoxChanged.connect( self._UpdateControls )
-        
-        self._multiline_test_panel.textSelected.connect( self._single_test_panel.SetExampleString )
         
         self._multiline_test_panel.SetTestData( test_data )
         
@@ -2265,13 +2264,20 @@ class EditStringProcessorPanel( ClientGUIScrolledPanels.EditPanel ):
         
         if string_processing_step_type in ( ClientStrings.StringMatch, ClientStrings.StringTagFilter ):
             
-            example_text = self._single_test_panel.GetStartingText()
+            expected_string_processing_step = string_processing_step_type()
             
-            string_processing_step = string_processing_step_type( example_string = example_text )
+            test_data = self._GetTestDataForThisStep( expected_string_processing_step )
             
-            example_text = self._GetExampleTextForStringProcessingStep( string_processing_step )
-            
-            string_processing_step = string_processing_step_type( example_string = example_text )
+            if len( test_data.texts ) > 0:
+                
+                example_text = test_data.texts[0]
+                
+                string_processing_step = string_processing_step_type( example_string = example_text )
+                
+            else:
+                
+                string_processing_step = expected_string_processing_step
+                
             
         else:
             
@@ -2283,45 +2289,35 @@ class EditStringProcessorPanel( ClientGUIScrolledPanels.EditPanel ):
     
     def _Edit( self, string_processing_step: ClientStrings.StringProcessingStep ):
         
-        example_text = self._GetExampleTextForStringProcessingStep( string_processing_step )
+        test_data = self._GetTestDataForThisStep( string_processing_step )
         
         with ClientGUITopLevelWindowsPanels.DialogEdit( self, 'edit processing step' ) as dlg:
             
             if isinstance( string_processing_step, ClientStrings.StringMatch ):
                 
-                test_data = ClientParsing.ParsingTestData( {}, ( example_text, ) )
-                
                 panel = EditStringMatchPanel( dlg, string_processing_step, test_data = test_data )
                 
             elif isinstance( string_processing_step, ClientStrings.StringConverter ):
                 
-                panel = EditStringConverterPanel( dlg, string_processing_step, example_string_override = example_text )
+                panel = EditStringConverterPanel( dlg, string_processing_step, test_data = test_data )
                 
             elif isinstance( string_processing_step, ClientStrings.StringSplitter ):
                 
-                panel = EditStringSplitterPanel( dlg, string_processing_step, example_string = example_text )
+                panel = EditStringSplitterPanel( dlg, string_processing_step, test_data = test_data )
                 
             elif isinstance( string_processing_step, ClientStrings.StringSorter ):
-                
-                test_data = self._GetExampleTextsForStringSorter( string_processing_step )
                 
                 panel = EditStringSorterPanel( dlg, string_processing_step, test_data = test_data )
                 
             elif isinstance( string_processing_step, ClientStrings.StringSlicer ):
                 
-                test_data = self._GetExampleTextsForStringSorter( string_processing_step )
-                
                 panel = EditStringSlicerPanel( dlg, string_processing_step, test_data = test_data )
                 
             elif isinstance( string_processing_step, ClientStrings.StringJoiner ):
                 
-                test_data = self._GetExampleTextsForStringSorter( string_processing_step )
-                
                 panel = EditStringJoinerPanel( dlg, string_processing_step, test_data = test_data )
                 
             elif isinstance( string_processing_step, ClientStrings.StringTagFilter ):
-                
-                test_data = ClientParsing.ParsingTestData( {}, ( example_text, ) )
                 
                 panel = EditStringTagFilterPanel( dlg, string_processing_step, test_data = test_data )
                 
@@ -2346,9 +2342,7 @@ class EditStringProcessorPanel( ClientGUIScrolledPanels.EditPanel ):
         return string_processing_step.ToString( with_type = True )
         
     
-    def _GetExampleTextForStringProcessingStep( self, string_processing_step: ClientStrings.StringProcessingStep ):
-        
-        # ultimately rework this to multiline test_data m8, but the panels need it first
+    def _GetTestDataForThisStep( self, string_processing_step: ClientStrings.StringProcessingStep ) -> ClientParsing.ParsingTestData:
         
         current_string_processor = self._GetValue()
         
@@ -2363,31 +2357,18 @@ class EditStringProcessorPanel( ClientGUIScrolledPanels.EditPanel ):
             example_text_index = len( current_string_processing_steps )
             
         
-        example_text = self._single_test_panel.GetResultText( example_text_index )
+        starting_texts = self._multiline_test_panel.GetStartingTexts()
         
-        return example_text
-        
-    
-    def _GetExampleTextsForStringSorter( self, string_processing_step: ClientStrings.StringProcessingStep ):
-        
-        # ultimately rework this to multiline test_data m8
-        
-        current_string_processor = self._GetValue()
-        
-        current_string_processing_steps = current_string_processor.GetProcessingSteps()
-        
-        if string_processing_step in current_string_processing_steps:
+        try:
             
-            example_text_index = current_string_processing_steps.index( string_processing_step )
+            example_texts = current_string_processor.ProcessStrings( starting_texts, max_steps_allowed = example_text_index + 1 )
             
-        else:
+        except Exception as e:
             
-            example_text_index = len( current_string_processing_steps )
+            example_texts = []
             
         
-        example_texts = self._multiline_test_panel.GetResultTexts( example_text_index )
-        
-        return example_texts
+        return ClientParsing.ParsingTestData( {}, example_texts )
         
     
     def _GetValue( self ):
@@ -2405,8 +2386,7 @@ class EditStringProcessorPanel( ClientGUIScrolledPanels.EditPanel ):
         
         string_processor = self._GetValue()
         
-        self._multiline_test_panel.SetStringProcessor( string_processor )
-        self._single_test_panel.SetStringProcessor( string_processor )
+        self._multiline_test_panel.SetStringProcessingStep( string_processor )
         
     
     def GetValue( self ):
