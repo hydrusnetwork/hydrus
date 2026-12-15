@@ -3323,7 +3323,7 @@ class ListBoxTags( ListBox ):
         return HC.options[ 'namespace_colours' ]
         
     
-    def _CanProvideCurrentPagePredicates( self ):
+    def _CanProvideCurrentPagePredicates( self ) -> bool:
         
         return False
         
@@ -4113,11 +4113,21 @@ class ListBoxTags( ListBox ):
                                 
                                 inverse_selection_string = p.ToString( with_count = False )
                                 
-                                text = 'invert: add {} to current search'.format( inverse_selection_string )
+                                if p.IsInclusive():
+                                    
+                                    text = f'add {p.ToString( with_count = False )} to current search'
+                                    
+                                else:
+                                    
+                                    label_pred = p.Duplicate()
+                                    label_pred.SetInclusive( True )
+                                    
+                                    text = f'exclude {label_pred.ToString( with_count = False )} from current search'
+                                    
                                 
                             else:
                                 
-                                text = 'invert selected and add to current search'
+                                text = 'exclude selected from the current search'
                                 
                             
                             desc = 'Invert the selected predicates for the current search.'
@@ -4157,12 +4167,36 @@ class ListBoxTags( ListBox ):
                         
                         if namespace_predicate is not None and namespace_predicate not in current_predicates:
                             
-                            ClientGUIMenus.AppendMenuItem( edit_menu, 'add {} to current search'.format( namespace_predicate.ToString( with_count = False ) ), 'Add the namespace predicate to the current search.', self._ProcessMenuPredicateEvent, 'add_namespace_predicate' )
+                            if namespace_predicate.IsInclusive():
+                                
+                                label = f'add {namespace_predicate.ToString( with_count = False )} to current search'
+                                
+                            else:
+                                
+                                label_pred = namespace_predicate.Duplicate()
+                                label_pred.SetInclusive( True )
+                                
+                                label = f'exclude {label_pred.ToString( with_count = False )} from current search'
+                                
+                            
+                            ClientGUIMenus.AppendMenuItem( edit_menu, label, 'Add the namespace predicate to the current search.', self._ProcessMenuPredicateEvent, 'add_namespace_predicate' )
                             
                         
                         if inverse_namespace_predicate is not None and inverse_namespace_predicate not in current_predicates:
                             
-                            ClientGUIMenus.AppendMenuItem( edit_menu, 'exclude {} from the current search'.format( namespace_predicate.ToString( with_count = False ) ), 'Disallow the namespace predicate from the current search.', self._ProcessMenuPredicateEvent, 'add_inverse_namespace_predicate' )
+                            if inverse_namespace_predicate.IsInclusive():
+                                
+                                label = f'add {inverse_namespace_predicate.ToString( with_count = False )} to current search'
+                                
+                            else:
+                                
+                                label_pred = inverse_namespace_predicate.Duplicate()
+                                label_pred.SetInclusive( True )
+                                
+                                label = f'exclude {label_pred.ToString( with_count = False )} from current search'
+                                
+                            
+                            ClientGUIMenus.AppendMenuItem( edit_menu, label, 'Disallow the namespace predicate from the current search.', self._ProcessMenuPredicateEvent, 'add_inverse_namespace_predicate' )
                             
                         
                     
