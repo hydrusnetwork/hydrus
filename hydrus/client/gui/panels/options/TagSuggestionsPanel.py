@@ -258,7 +258,7 @@ class TagSuggestionsPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         gridbox = ClientGUICommon.WrapInGrid( suggested_tags_external_lookups_panel, rows )
         
-        desc = 'I am replacing "file lookup scripts" with the calls from "external programs". This system uses both for now, but on v700, file lookup scripts will disappear!'
+        desc = 'I am replacing "file lookup scripts" with the calls from "external programs". This system uses both for now, but on v702, file lookup scripts will start to disappear!'
         desc += '\n\n'
         desc += 'You can get tag suggestions from outside the program. This might be a call to something like calling "gallery-dl" for a remote md5-based URL lookup, or it could mean sending the file itself to a local AI tagger you have set up.'
         desc += '\n\n'
