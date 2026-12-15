@@ -306,7 +306,10 @@ class FileSystemPredicates( object ):
                 
                 ( operator, ratio_width, ratio_height ) = value
                 
-                if operator == '=': self._common_info[ 'ratio' ] = ( ratio_width, ratio_height )
+                if operator == '=':
+                    
+                    self._common_info[ 'ratio' ] = ( ratio_width, ratio_height )
+                    
                 elif operator == 'wider than':
                     
                     self._common_info[ 'min_ratio' ] = ( ratio_width, ratio_height )
