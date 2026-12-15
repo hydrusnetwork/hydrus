@@ -332,14 +332,26 @@ class FileSystemPredicates( object ):
                 
                 size = size * unit
                 
-                if operator == '<': self._common_info[ 'max_size' ] = size
-                elif operator == '>': self._common_info[ 'min_size' ] = size
-                elif operator == '=': self._common_info[ 'size' ] = size
-                elif operator == HC.UNICODE_NOT_EQUAL: self._common_info[ 'not_size' ] = size
+                if operator == '<':
+                    
+                    self._AddMaxSizePred( size )
+                    
+                elif operator == '>':
+                    
+                    self._AddMinSizePred( size )
+                    
+                elif operator == '=':
+                    
+                    self._common_info[ 'size' ] = size
+                    
+                elif operator == HC.UNICODE_NOT_EQUAL:
+                    
+                    self._common_info[ 'not_size' ] = size
+                    
                 elif operator == HC.UNICODE_APPROX_EQUAL:
                     
-                    self._common_info[ 'min_size' ] = int( size * 0.85 )
-                    self._common_info[ 'max_size' ] = int( size * 1.15 )
+                    self._AddMinSizePred( int( size * 0.85 ) )
+                    self._AddMaxSizePred( int( size * 1.15 ) )
                     
                 
             
@@ -470,6 +482,36 @@ class FileSystemPredicates( object ):
                 self._file_viewing_stats_predicates.append( ( view_type, desired_canvas_types, operator, viewing_value ) )
                 
             
+        
+    
+    def _AddMaxSizePred( self, size: int ):
+        
+        if 'max_size' in self._common_info:
+            
+            existing_max_size = self._common_info[ 'max_size' ]
+            
+            if size > existing_max_size: # we already cap it!
+                
+                return
+                
+            
+        
+        self._common_info[ 'max_size' ] = size
+        
+    
+    def _AddMinSizePred( self, size: int ):
+        
+        if 'min_size' in self._common_info:
+            
+            existing_min_size = self._common_info[ 'min_size' ]
+            
+            if size < existing_min_size: # we already cap it!
+                
+                return
+                
+            
+        
+        self._common_info[ 'min_size' ] = size
         
     
     def _SetTimestampPredicate( self, predicate_type, operator, time_pivot_ms ):
