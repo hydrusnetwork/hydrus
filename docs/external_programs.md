@@ -87,6 +87,8 @@ Most of the time you will just want one type of metadata, but if your exe delive
 
 [![](images/executable_manager_parsing.png)](images/executable_manager_parsing.png)
 
+It doesn't matter if a call you make parses more types of data than is needed--hydrus knows how to select just what it wants. The tag suggestions system also shows the user other metadata that was parsed with the given tags, so if there is something like an easily accessible URL, you might like to try and parse that in case the user wants to see it.
+
 ### sharing and security
 
 !!! danger "AYY LMAO"
