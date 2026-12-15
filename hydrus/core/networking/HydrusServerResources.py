@@ -409,6 +409,7 @@ class HydrusResource( Resource ):
             request.addCookie( k, v, **kwargs )
             
         
+        is_head = request.method == b'HEAD'
         do_finish = True
         
         if response_context.IsAttachmentDownload():
@@ -431,17 +432,11 @@ class HydrusResource( Resource ):
         
         if response_context.HasPath():
             
-            path = response_context.GetPath()
-            
-            filesize = os.path.getsize( path )
-            
             mime = response_context.GetMime()
             
             content_type = HC.mime_mimetype_string_lookup[ mime ]
             
             ( base, filename ) = os.path.split( path )
-            
-            fileObject = open( path, 'rb' )
             
             content_disposition = f'{content_disposition_type}; filename="{filename}"'
             
@@ -455,10 +450,6 @@ class HydrusResource( Resource ):
                     
                     content_length = filesize
                     
-                    request.setHeader( 'Content-Length', str( content_length ) )
-                    
-                    producer = NoRangeStaticProducer( request, fileObject )
-                    
                 else:
                     
                     ( range_start, range_end, offset, block_size ) = offset_and_block_size_pairs[0]
@@ -469,9 +460,6 @@ class HydrusResource( Resource ):
                     
                     request.setHeader( 'Accept-Ranges', 'bytes' )
                     request.setHeader( 'Content-Range', 'bytes {}-{}/{}'.format( offset, header_range_end, filesize ) )
-                    request.setHeader( 'Content-Length', str( content_length ) )
-                    
-                    producer = SingleRangeStaticProducer( request, fileObject, offset, block_size )
                     
                 
             else:
@@ -483,9 +471,24 @@ class HydrusResource( Resource ):
                 raise HydrusExceptions.RangeNotSatisfiableException( 'Can only support Single Range requests at the moment!' )
                 
             
-            producer.start()
-            
-            do_finish = False
+            request.setHeader( 'Content-Length', str( content_length ) )
+
+            if not is_head:
+
+                fileObject = open( path, 'rb' )
+
+                if len( offset_and_block_size_pairs ) == 0:
+
+                    producer = NoRangeStaticProducer( request, fileObject )
+
+                else:
+
+                    producer = SingleRangeStaticProducer( request, fileObject, offset, block_size )
+
+
+                producer.start()
+
+                do_finish = False
             
         elif response_context.HasBody():
             
@@ -508,7 +511,9 @@ class HydrusResource( Resource ):
             request.setHeader( 'Content-Length', str( content_length ) )
             request.setHeader( 'Content-Disposition', content_disposition )
 
-            request.write( body_bytes )
+            if not is_head:
+
+                request.write( body_bytes )
             
         else:
             
@@ -520,7 +525,7 @@ class HydrusResource( Resource ):
                 
             
         
-        self._reportDataUsed( request, content_length )
+        self._reportDataUsed( request, 0 if is_head else content_length )
         self._reportRequestUsed( request )
         
         if do_finish:
