@@ -1,17 +1,56 @@
 from pathlib import Path
 
+from hydrus.core import HydrusConstants as HC
 from hydrus.core import HydrusExceptions
 from hydrus.core import HydrusNumbers
 from hydrus.core import HydrusSerialisable
 
 from hydrus.client import ClientGlobals as CG
+from hydrus.client import ClientThreading
 from hydrus.client.executables import ClientExecutableManager
 from hydrus.client.executables import ClientExecutablePipelines
 from hydrus.client.files import ClientFilesMaintenance
 from hydrus.client.media import ClientMediaResult
 from hydrus.client.parsing import ClientParsingResults
 
-def GetMetadataForSingleFile( executable_manager: ClientExecutableManager.ExecutableManager, id_and_name: HydrusSerialisable.IdAndName, media_result: ClientMediaResult.MediaResult ) -> list[ ClientParsingResults.ParsedPost ]:
+def GetMetadataForSingleFile(
+    executable_manager: ClientExecutableManager.ExecutableManager,
+    id_and_name: HydrusSerialisable.IdAndName,
+    media_result: ClientMediaResult.MediaResult,
+    job_status: ClientThreading.JobStatus | None = None
+) -> list[ ClientParsingResults.ParsedPost ]:
+    
+    if job_status is None:
+        
+        job_status = ClientThreading.JobStatus( cancellable = True )
+        
+    
+    try:
+        
+        result = GetMetadataForSingleFileActual( executable_manager, id_and_name, media_result, job_status )
+        
+        job_status.Finish()
+        
+        job_status.SetStatusText( 'Done!' )
+        
+        return result
+        
+    except Exception as e:
+        
+        job_status.SetStatusText( f'error: {e}' )
+        
+        raise
+        
+    
+
+def GetMetadataForSingleFileActual(
+    executable_manager: ClientExecutableManager.ExecutableManager,
+    id_and_name: HydrusSerialisable.IdAndName,
+    media_result: ClientMediaResult.MediaResult,
+    job_status: ClientThreading.JobStatus
+) -> list[ ClientParsingResults.ParsedPost ]:
+    
+    job_status.SetStatusText( f'preparing{HC.UNICODE_ELLIPSIS}' )
     
     hash = media_result.GetHash()
     
@@ -127,7 +166,9 @@ def GetMetadataForSingleFile( executable_manager: ClientExecutableManager.Execut
         input_params[ required_input_parameter ] = value
         
     
-    response = callable_socket.Call( input_params )
+    job_status.SetStatusText( f'calling{HC.UNICODE_ELLIPSIS}' )
+    
+    response = callable_socket.Call( input_params, job_status = job_status )
     
     return response.parsed_posts
     

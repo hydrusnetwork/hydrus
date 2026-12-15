@@ -1,4 +1,5 @@
 import collections.abc
+import threading
 
 from qtpy import QtCore as QC
 from qtpy import QtWidgets as QW
@@ -18,10 +19,13 @@ from hydrus.client import ClientGlobals as CG
 from hydrus.client import ClientThreading
 from hydrus.client.executables import ClientExecutableActions
 from hydrus.client.gui import ClientGUIAsync
+from hydrus.client.gui import ClientGUICore as CGC
 from hydrus.client.gui import ClientGUIDialogsMessage
 from hydrus.client.gui import ClientGUIDialogsQuick
 from hydrus.client.gui import ClientGUIFunctions
+from hydrus.client.gui import ClientGUIMenus
 from hydrus.client.gui import QtPorting as QP
+from hydrus.client.gui.executables import ClientGUIExecutableActions
 from hydrus.client.gui.lists import ClientGUIListBoxes
 from hydrus.client.gui.lists import ClientGUIListBoxesData
 from hydrus.client.gui.parsing import ClientGUIParsingLegacy
@@ -32,6 +36,7 @@ from hydrus.client.media import ClientMedia
 from hydrus.client.metadata import ClientTags
 from hydrus.client.metadata import ClientTagSorting
 from hydrus.client.parsing import ClientParsingLegacy
+from hydrus.client.parsing import ClientParsingResults
 from hydrus.client.search import ClientSearchPredicate
 from hydrus.client.search import ClientSearchTagContext
 
@@ -678,6 +683,264 @@ class RelatedTagsPanel( QW.QWidget ):
         
     
 
+class ExternalLookupStatusWidget( ClientGUICommon.StaticBox ):
+    
+    def __init__( self, parent ):
+        
+        super().__init__( parent, 'call status' )
+        
+        self._job_status: ClientThreading.JobStatus | None = None
+        self._parsed_posts: list[ ClientParsingResults.ParsedPost ] = []
+        self._menu_template_items: list[ ClientGUIMenuButton.MenuTemplateItem ] = []
+        
+        self._lock = threading.Lock()
+        
+        self._recent_urls = []
+        
+        self._status = ClientGUICommon.BetterStaticText( self )
+        
+        self._status.setWordWrap( True )
+        
+        self._metadata_button = ClientGUICommon.IconButton( self, CC.global_icons().link, self._ShowMetadataMenu )
+        self._metadata_button.setToolTip( ClientGUIFunctions.WrapToolTip( 'urls and other metadata found by the script' ) )
+        
+        self._cancel_button = ClientGUICommon.IconButton( self, CC.global_icons().stop, self.CancelButton )
+        
+        #
+        
+        hbox = QP.HBoxLayout()
+        
+        QP.AddToLayout( hbox, self._metadata_button, CC.FLAGS_CENTER_PERPENDICULAR )
+        QP.AddToLayout( hbox, self._cancel_button, CC.FLAGS_CENTER_PERPENDICULAR )
+        
+        self.Add( self._status, CC.FLAGS_EXPAND_PERPENDICULAR )
+        self.Add( hbox, CC.FLAGS_ON_RIGHT )
+        
+        #
+        
+        self._Reset()
+        
+    
+    def _ShowMetadataMenu( self ):
+        
+        with self._lock:
+            
+            menu = ClientGUIMenus.GenerateMenu( self )
+            
+            ClientGUIMenuButton.PopulateMenuFromTemplateItems( menu, self._menu_template_items )
+            
+        
+        CGC.core().PopupMenu( self, menu )
+        
+    
+    def _Reset( self ):
+        
+        self._status.clear()
+        
+        self._metadata_button.setEnabled( False )
+        self._cancel_button.setEnabled( False )
+        
+    
+    def _Update( self ):
+        
+        if self._job_status is None:
+            
+            self._Reset()
+            
+        else:
+            
+            text = self._job_status.GetStatusText()
+            
+            if text is None:
+                
+                text = ''
+                
+            
+            self._status.setText( text )
+            
+            job_is_done = self._job_status.IsDone()
+            
+            self._cancel_button.setEnabled( not job_is_done )
+            
+        
+    
+    def TIMERUIUpdate( self ):
+        
+        with self._lock:
+            
+            self._Update()
+            
+            if self._job_status is None:
+                
+                CG.client_controller.gui.UnregisterUIUpdateWindow( self )
+                
+            
+        
+    
+    def CancelButton( self ):
+        
+        with self._lock:
+            
+            if self._job_status is not None:
+                
+                self._job_status.Cancel()
+                
+            
+        
+    
+    def SetParsedPosts( self, parsed_posts: list[ ClientParsingResults.ParsedPost ] ):
+        
+        with self._lock:
+            
+            self._parsed_posts = parsed_posts
+            
+            self._menu_template_items = []
+            
+            #
+            
+            desired_urls = HydrusLists.MassExtend( ( parsed_post.GetURLs( ( HC.URL_TYPE_DESIRED, ) ) for parsed_post in self._parsed_posts ) )
+            source_urls = HydrusLists.MassExtend( ( parsed_post.GetURLs( ( HC.URL_TYPE_SOURCE, ) ) for parsed_post in self._parsed_posts ) )
+            
+            if len( desired_urls ) + len( source_urls ) > 0:
+                
+                for ( job_urls, menu_name ) in (
+                    ( desired_urls, 'primary urls' ),
+                    ( source_urls, 'source urls' )
+                ):
+                    
+                    if len( job_urls ) > 0:
+                        
+                        open_submenu_template_items = []
+                        copy_submenu_template_items = []
+                        
+                        for url in job_urls:
+                            
+                            open_submenu_template_items.append(
+                                ClientGUIMenuButton.MenuTemplateItemCall(
+                                    url,
+                                    'launch this url in your browser',
+                                    ClientGUIExecutableActions.OpenExternallyURLDefault, self, url
+                                )
+                            )
+                            
+                            copy_submenu_template_items.append(
+                                ClientGUIMenuButton.MenuTemplateItemCall(
+                                    url,
+                                    'copy this url to your clipboard',
+                                    CG.client_controller.pub, 'clipboard', 'text', url
+                                )
+                            )
+                            
+                        
+                        submenu_template_items = [
+                            ClientGUIMenuButton.MenuTemplateItemSubmenu(
+                                'open',
+                                open_submenu_template_items
+                            ),
+                            ClientGUIMenuButton.MenuTemplateItemSubmenu(
+                                'copy',
+                                copy_submenu_template_items
+                            )
+                        ]
+                        
+                        self._menu_template_items.append(
+                            ClientGUIMenuButton.MenuTemplateItemSubmenu(
+                                menu_name,
+                                submenu_template_items
+                            )
+                        )
+                        
+                    
+                
+            
+            #
+            
+            tags = list( HydrusLists.MassUnion( ( parsed_post.GetTags() for parsed_post in self._parsed_posts ) ) )
+            
+            tag_sort = ClientTagSorting.TagSort( ClientTagSorting.SORT_BY_HUMAN_TAG, sort_order = CC.SORT_ASC )
+            
+            ClientTagSorting.SortTags( tag_sort, tags )
+            
+            self._tags = tags
+            
+            tag_menu_template_items = [
+                ClientGUIMenuButton.MenuTemplateItemLabel(
+                    tag,
+                    tag
+                ) for tag in tags
+            ]
+            
+            self._menu_template_items.append( ClientGUIMenuButton.MenuTemplateItemSubmenu( 'tags', tag_menu_template_items ) )
+            
+            #
+            
+            hashes = HydrusLists.MassExtend( [ parsed_post.GetHashes() for parsed_post in self._parsed_posts ] )
+            
+            if len( hashes ) > 0:
+                
+                hashes_menu_template_items = [
+                    ClientGUIMenuButton.MenuTemplateItemCall(
+                        f'{hash_desc}: {hash.hex()}',
+                        'copy this hash to your clipboard',
+                        CG.client_controller.pub, 'clipboard', 'text', hash.hex()
+                    ) for ( hash_desc, hash ) in hashes
+                ]
+                
+                self._menu_template_items.append( ClientGUIMenuButton.MenuTemplateItemSubmenu( 'hashes', hashes_menu_template_items ) )
+                
+            
+            #
+            
+            names_and_notes = HydrusLists.MassExtend( [ parsed_post.GetNamesAndNotes() for parsed_post in self._parsed_posts ] )
+            
+            if len( names_and_notes ) > 0:
+                
+                note_menu_template_items = [
+                    ClientGUIMenuButton.MenuTemplateItemCall(
+                        name,
+                        'copy this note text to your clipboard',
+                        CG.client_controller.pub, 'clipboard', 'text', note_text
+                    ) for ( name, note_text ) in names_and_notes
+                ]
+                
+                self._menu_template_items.append( ClientGUIMenuButton.MenuTemplateItemSubmenu( 'notes', note_menu_template_items ) )
+                
+            
+            times = [ parsed_post.GetTimestamp( HC.TIMESTAMP_TYPE_MODIFIED_DOMAIN ) for parsed_post in self._parsed_posts ]
+            
+            times = [ time for time in times if time is not None ]
+            
+            if len( times ) > 0:
+                
+                time_menu_template_items = [
+                    ClientGUIMenuButton.MenuTemplateItemCall(
+                        HydrusTime.TimestampToPrettyTime( timestamp ),
+                        'copy this time to your clipboard',
+                        CG.client_controller.pub, 'clipboard', 'text', HydrusTime.TimestampToPrettyTime( timestamp )
+                    ) for timestamp in times
+                ]
+                
+                self._menu_template_items.append( ClientGUIMenuButton.MenuTemplateItemSubmenu( 'times', time_menu_template_items ) )
+                
+            
+        
+        self._metadata_button.setEnabled( len( self._menu_template_items ) > 0 )
+        
+    
+    def SetJobStatus( self, job_status: ClientThreading.JobStatus ):
+        
+        with self._lock:
+            
+            self._job_status = job_status
+            self._parsed_posts = []
+            
+        
+        # do a qtimer instead???
+        
+        CG.client_controller.gui.RegisterUIUpdateWindow( self )
+        
+    
+
 class ExternalLookupTagsPanel( QW.QWidget ):
     
     mouseActivationOccurred = QC.Signal()
@@ -701,6 +964,7 @@ class ExternalLookupTagsPanel( QW.QWidget ):
         self._fetch_button.setEnabled( False )
         
         self._script_management = ClientGUIParsingLegacy.ScriptManagementControl( self )
+        self._external_lookup_status = ExternalLookupStatusWidget( self )
         
         self._tags = ListBoxTagsSuggestionsFavourites( self, self._service_key, activate_callable, sort_tags = True )
         
@@ -711,8 +975,11 @@ class ExternalLookupTagsPanel( QW.QWidget ):
         QP.AddToLayout( vbox, self._external_lookup_choice, CC.FLAGS_EXPAND_PERPENDICULAR )
         QP.AddToLayout( vbox, self._fetch_button, CC.FLAGS_EXPAND_PERPENDICULAR )
         QP.AddToLayout( vbox, self._script_management, CC.FLAGS_EXPAND_PERPENDICULAR )
+        QP.AddToLayout( vbox, self._external_lookup_status, CC.FLAGS_EXPAND_PERPENDICULAR )
         QP.AddToLayout( vbox, self._add_all, CC.FLAGS_EXPAND_PERPENDICULAR )
         QP.AddToLayout( vbox, self._tags, CC.FLAGS_EXPAND_BOTH_WAYS )
+        
+        self._script_management.setVisible( False )
         
         self._SetTags( [] )
         
@@ -870,6 +1137,8 @@ class ExternalLookupTagsPanel( QW.QWidget ):
             
         
         self._fetch_button.setEnabled( False )
+        self._script_management.setVisible( True )
+        self._external_lookup_choice.setVisible( False )
         self._SetTags( [] )
         
         stop_time = HydrusTime.GetNow() + 30
@@ -887,18 +1156,20 @@ class ExternalLookupTagsPanel( QW.QWidget ):
         
         def work_callable():
             
-            parsed_posts = ClientExecutableActions.GetMetadataForSingleFile( CG.client_controller.executable_manager, id_and_name, media_result )
+            parsed_posts = ClientExecutableActions.GetMetadataForSingleFile( CG.client_controller.executable_manager, id_and_name, media_result, job_status = job_status )
+            
+            return parsed_posts
+            
+        
+        def publish_callable( parsed_posts ):
+            
+            self._external_lookup_status.SetParsedPosts( parsed_posts )
             
             tags = list( HydrusLists.MassUnion( ( parsed_post.GetTags() for parsed_post in parsed_posts ) ) )
             
             tag_sort = ClientTagSorting.TagSort( ClientTagSorting.SORT_BY_HUMAN_TAG, sort_order = CC.SORT_ASC )
             
             ClientTagSorting.SortTags( tag_sort, tags )
-            
-            return tags
-            
-        
-        def publish_callable( tags ):
             
             self._SetTags( tags )
             
@@ -907,28 +1178,39 @@ class ExternalLookupTagsPanel( QW.QWidget ):
         
         def errback_callable( etype, value, tb ):
             
-            message = 'Sorry, had trouble running that external call! Detailed error should be in the log! What I see:'
-            message += '\n\n'
-            message += f'{etype}: {value}'
-            
-            ClientGUIDialogsMessage.ShowWarning( self, message )
-            
-            HydrusData.PrintExceptionTuple( etype, value, tb, do_wait = False )
+            if etype == HydrusExceptions.CancelledException:
+                
+                pass
+                
+            else:
+                
+                message = 'Sorry, had trouble running that external call! Detailed error should be in the log! What I see:'
+                message += '\n\n'
+                message += f'{etype}: {value}'
+                
+                ClientGUIDialogsMessage.ShowWarning( self, message )
+                
+                HydrusData.PrintExceptionTuple( etype, value, tb, do_wait = False )
+                
             
         
         def ui_restoration_callable():
             
             self._fetch_button.setEnabled( True )
-            self._script_management.setEnabled( True )
             
         
         self._fetch_button.setEnabled( False )
-        self._script_management.setEnabled( False )
+        self._script_management.setVisible( False )
+        self._external_lookup_choice.setVisible( True )
         self._SetTags( [] )
         
         ( m, ) = self._media
         
         media_result = m.GetMediaResult()
+        
+        job_status = ClientThreading.JobStatus( cancellable = True )
+        
+        self._external_lookup_status.SetJobStatus( job_status )
         
         # maybe we want some UI for this, including cancel tech?
         

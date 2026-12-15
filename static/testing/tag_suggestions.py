@@ -19,7 +19,24 @@ def main() -> None:
     
     args = parser.parse_args()
     
-    print( json.dumps( { "tags" : TAGS + [ str( args.file_id ) ] } ) )
+    import time
+    time.sleep( 2 )
+    
+    print(
+        json.dumps(
+            {
+                "tags" : TAGS + [ str( args.file_id ) ],
+                "desired_url" : "https://somebooru.com/123456",
+                "source_url" : "https://bixiv.net/987654",
+                "notes" : {
+                    "test" : "this is a test note",
+                    "test2" : "this is a second test note",
+                },
+                "md5" : "0123456789abcdef0123",
+                "time" : int( time.time() ) - ( 86400 * 7 ),
+            }
+        )
+    )
     
 
 if __name__ == "__main__":

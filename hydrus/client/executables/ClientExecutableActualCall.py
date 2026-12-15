@@ -11,6 +11,7 @@ from hydrus.core import HydrusText
 from hydrus.core.processes import HydrusSubprocess
 
 from hydrus.client import ClientStrings
+from hydrus.client import ClientThreading
 from hydrus.client.executables import ClientExecutablePipelines
 from hydrus.client.executables import ClientExecutableResponses
 
@@ -41,7 +42,7 @@ class ActualCall( HydrusSerialisable.SerialisableBase ):
     SERIALISABLE_NAME = 'Actual Call Superclass'
     SERIALISABLE_VERSION = 1
     
-    def _DoCall( self, input_parameters: dict, for_user_test = False ) -> ClientExecutableResponses.ExecutableCallResponse:
+    def _DoCall( self, input_parameters: dict, for_user_test = False, job_status: ClientThreading.JobStatus | None = None ) -> ClientExecutableResponses.ExecutableCallResponse:
         
         raise NotImplementedError()
         
@@ -86,9 +87,9 @@ class ActualCall( HydrusSerialisable.SerialisableBase ):
         raise NotImplementedError()
         
     
-    def Call( self, input_parameters: dict ) -> ClientExecutableResponses.ExecutableCallResponse:
+    def Call( self, input_parameters: dict, job_status: ClientThreading.JobStatus | None = None ) -> ClientExecutableResponses.ExecutableCallResponse:
         
-        return self._DoCall( input_parameters )
+        return self._DoCall( input_parameters, job_status = job_status )
         
     
     def CallTest( self, input_parameters: dict ) -> ClientExecutableResponses.ExecutableCallResponse:
@@ -219,7 +220,12 @@ class LocalProcessCall( ActualCall ):
         self._importable_response_name = ''
         
     
-    def _DoCall( self, input_parameters: dict, for_user_test = False ) -> ClientExecutableResponses.ExecutableCallResponse:
+    def _DoCall( self, input_parameters: dict, for_user_test = False, job_status: ClientThreading.JobStatus | None = None ) -> ClientExecutableResponses.ExecutableCallResponse:
+        
+        if job_status is None:
+            
+            job_status = ClientThreading.JobStatus( cancellable = True )
+            
         
         cmd = self._GetFinalCmd( input_parameters )
         
@@ -240,8 +246,13 @@ class LocalProcessCall( ActualCall ):
                 cmd,
                 timeout = timeout,
                 this_is_a_potentially_long_lived_external_guy = this_is_a_potentially_long_lived_external_guy,
-                text = False
+                text = False,
+                cancel_hook = job_status.IsCancelled
             )
+            
+        except HydrusExceptions.CancelledException:
+            
+            raise
             
         except Exception as e:
             
@@ -656,7 +667,7 @@ class LocalProcessDefaultLaunchFile( ActualCall ):
         super().__init__()
         
     
-    def _DoCall( self, input_parameters: dict, for_user_test = False ) -> ClientExecutableResponses.ExecutableCallResponse:
+    def _DoCall( self, input_parameters: dict, for_user_test = False, job_status: ClientThreading.JobStatus | None = None ) -> ClientExecutableResponses.ExecutableCallResponse:
         
         try:
             
@@ -759,7 +770,7 @@ class LocalProcessDefaultLaunchURL( ActualCall ):
         super().__init__()
         
     
-    def _DoCall( self, input_parameters: dict, for_user_test = False ) -> ClientExecutableResponses.ExecutableCallResponse:
+    def _DoCall( self, input_parameters: dict, for_user_test = False, job_status: ClientThreading.JobStatus | None = None ) -> ClientExecutableResponses.ExecutableCallResponse:
         
         try:
             

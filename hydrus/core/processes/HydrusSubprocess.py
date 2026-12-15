@@ -1,3 +1,4 @@
+import collections.abc
 import os
 import queue
 import subprocess
@@ -370,6 +371,7 @@ def RunSubprocess(
     this_is_a_potentially_long_lived_external_guy = False,
     text = True,
     text_encoding = 'utf-8',
+    cancel_hook: collections.abc.Callable[ [], bool ] | None = None
 ):
     
     process = RunSubprocessRawCall( cmd, this_is_a_potentially_long_lived_external_guy, bufsize, text, text_encoding )
@@ -383,7 +385,7 @@ def RunSubprocess(
     
     RegisterRegularProcess( process )
     
-    ( stdout, stderr ) = SubprocessCommunicate( cmd, process, timeout )
+    ( stdout, stderr ) = SubprocessCommunicate( cmd, process, timeout, cancel_hook = cancel_hook )
     
     if HG.subprocess_report_mode:
         
@@ -406,7 +408,24 @@ def RunSubprocess(
     return ( stdout, stderr, process.returncode )
     
 
-def SubprocessCommunicate( cmd, process: subprocess.Popen, timeout: int ):
+def SubprocessCommunicate( cmd, process: subprocess.Popen, timeout: int, cancel_hook: collections.abc.Callable[ [], bool ] | None = None ):
+    
+    def do_cancel_test():
+        
+        if cancel_hook is not None and cancel_hook():
+            
+            try:
+                
+                process.kill()
+                
+            except Exception as e:
+                
+                pass
+                
+            
+            raise HydrusExceptions.CancelledException( 'Process call was cancelled!' )
+            
+        
     
     def do_shutdown_test():
         
@@ -443,12 +462,13 @@ def SubprocessCommunicate( cmd, process: subprocess.Popen, timeout: int ):
         
         try:
             
-            return process.communicate( timeout = 3 )
+            return process.communicate( timeout = 1 )
             
         except subprocess.TimeoutExpired:
             
             do_timeout_test()
             do_shutdown_test()
+            do_cancel_test()
             
         
     

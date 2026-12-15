@@ -127,7 +127,7 @@ class MenuTemplateItemSlider( MenuTemplateItem ):
 
 class MenuTemplateItemSubmenu( MenuTemplateItem ):
     
-    def __init__( self, title: str | collections.abc.Callable[ [], str ], submenu_template_items: list[ MenuTemplateItem ] ):
+    def __init__( self, title: str | collections.abc.Callable[ [], str ], submenu_template_items: collections.abc.Sequence[ MenuTemplateItem ] ):
         
         super().__init__( title, title )
         
