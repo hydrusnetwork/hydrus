@@ -303,7 +303,7 @@ COMMIT_CHECK_TOKEN_SENTINEL = object()
 class HydrusDB( HydrusDBBase.DBBase ):
     
     READ_WRITE_ACTIONS = []
-    UPDATE_WAIT = 2
+    UPDATE_WAIT = 0.25
     
     def __init__( self, controller: "HG.HydrusController.HydrusController", db_dir, db_name ):
         
@@ -394,7 +394,7 @@ class HydrusDB( HydrusDBBase.DBBase ):
             
             self._InitDB()
             self._CloseDBConnection()
-        
+            
         
         ( space_wanted, free_space ) = self.GetSafeTransactionDiskSpaceAndCurrentFreeSpace()
         

@@ -7,6 +7,33 @@ title: Changelog
 !!! note
     This is the new changelog, only the most recent builds. For all versions, see the [old changelog](old_changelog.html).
 
+## [Version 699](https://github.com/hydrusnetwork/hydrus/releases/tag/v699)
+
+### tag suggestions
+
+* the 'manage tags' dialog's newly updated 'external lookups' tag suggestions box (you can turn this on under`options->tag suggestions`) now has a little status panel for external calls. you can see how they are doing, hit a stop button to cancel them early, and when they are done, there's a button to see/open/copy any parsed urls, tags, hashes, notes, and source times the call produced and parsed
+* brushed up the executable manager help at https://hydrusnetwork.github.io/hydrus/external_programs.html and added screenshots
+
+### subscription query and string conversion editing
+
+* the 'edit subscription' dialog has a new 'edit query texts' button that allows you to apply the hydrus string conversion system on the selected queries. prepend text, select the n through mth characters, do a regex substitution, whatever you like. a couple of dialogs walk you through a preview and any conflicts
+* I've updated the string converter UI to have a nice new multiline test panel, basically an updated copy of the thing the larger 'string processor' guy gets. it can now ingest multiple strings from its dialog parent and will show the expected conversions with live updates and everything. clicking a single string will show each conversion step on that string
+* the multiline test panel now allows you to edit or re-order the starting texts
+
+### misc
+
+* improved some of the exclude/invert verbiage in the `tag->search` menu. it should say nice human 'exclude x from current search' more
+* if you have two filesize predicates that overlap range, such as `<x` and `<y`, the file search now correctly selects the most restrictive range to use. previously it selected pseudorandomly (issue #2136)
+
+### boring cleanup
+
+* updated the multiline and single line test panels in string processing to handle more conversion object types and pass around multiline test data better. cleaned up many hacks around here, removed old code, and improved signalling
+* 'queue' lists that have the up/delete/down buttons on the side now have better button fit and pleasant post-delete re-selection of an appropriate new row
+* all string processing panels (converter, joiner, match, slicer, sorter, splitter, tag filter, and processor) now take the formalised multiline test data object for example string handover. still hacky in plenty of places
+* the executable manager now has a bit of infrastructure to allow for call status reporting and user cancel events to kill the subprocess early
+* normalised a lot of the implies/implied nomenclature in the sibling and parents system, in prep for a full optimisation pass around sibling, ideal, ancestor, and descendent fetching
+* mandatory db update delay is reduced from 2 seconds to 0.25 seconds
+
 ## [Version 698](https://github.com/hydrusnetwork/hydrus/releases/tag/v698)
 
 ### misc
@@ -421,15 +448,3 @@ title: Changelog
 * moved the client thumbnail cache to its own file, `ClientCacheThumbnails`, and wrote some new thumbnail sizing intention infrastructure
 * moved all the hydrus core thumbnail code to its own file `HydrusImageThumbnails`
 * moved the filetype determination code out to its own file `HydrusFileTypeDetermination`
-
-## [Version 689](https://github.com/hydrusnetwork/hydrus/releases/tag/v689)
-
-### all misc this week
-
-* with the tests complete, everyone is moved to the new 'GraphicsView' thumbnail rendering system. the old thumbnail grid rendering code and related thumb cache and other objects are deleted
-* for local file services, you can now delete a deleted tag record in manage tags. if you are looking at a deleted tags (i.e. one with an X count, like `skirt (X1)`), then actioning it (double-click etc..) now gives you the option to either undelete it or clear its deletion record. the 'remove? yes/no' dialog that you may have set to appear when you hit the delete key will now say whether you are about to remove or purge your selection
-* the daemon that deletes overflowing/old files from the trash (when you give the trash a max size or age under `options->files and trash`) is migrated from the old daemon type to the newer. it uses fewer database queries to work, has smarter and lower-latency work/sleep timings that cap out after a half-second of dynamically flexible work, no longer fights with the user if they happen to undelete the oldest trashed files while it is working, avoids work for the sixty seconds after you delete a file from anywhere, and deletes up to the satisfaction of the rules and no further (previously, it would work in batches and cut the trash down to way under the size/age the rules asked for)
-* a 'is this file in use by another process?' test on to-be-imported files no longer attempts the 'rename file to itself' method in non-Windows. this test was false-positive failing on some POSIX systems with advanced permission setups and had no true-positive outcome
-* the 'is this file in use by another process?' test now checks in with `flock` in non-Windows systems. it'll try to open a read on the file and grab an exclusive lock; if either fail, it says no. if this flock test causes permission issues in your storage setup, it _should_ still work while spitting info to log; you can turn it off completely with a new checkbox in `options->files and trash`
-* fixed disappearing system tray icons on 'hide to system tray' on OSes with a Window Manager that needs a full QWidget for the system tray icon. thanks to the reporting user for figuring this out! (issue #2091)
-* fixed the 'move left/right one tab/service page' and 'move to previous/next media' shortcut actions not being listed as choosable action types in the autocomplete shortcut set! (issue #2087)

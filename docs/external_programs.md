@@ -17,8 +17,8 @@ There are a handful of default ways hydrus can do this, but these program calls 
 
 There are several "types" of call that hydrus understands:
 
-- "Send single file" sends a file or file identifier and receives no results.
-- "Send single URL" sends an URL and receives no results.
+- "Send single file" sends a file or file identifier and expects no response.
+- "Send single URL" sends an URL and expects no response.
 - "Get metadata for a single file" sends a file or file identifier and receives metadata such as tags or URLs.
 - _"Download URL" sends an URL and a temporary file/dir and expects the program to download the URL's file content and place it in the temporary location._
 
@@ -58,11 +58,16 @@ Hit the edit button to see how this works:
 
 [![](images/executable_manager_command_template_simple.png)](images/executable_manager_command_template_simple.png)
 
-When the call is made, any parameter that includes our magic `%path%` token will have that token replaced with the actual file path. You can embed the token in a longer string, like `-o{%path%}`, and it all works. If you use just `%path%`, then we might type `firefox "%path%"` in the terminal to ensure that whitespace does not break things, but here it is important to not add those quotes. You only need to use quotes here if it is _inside_ a parameter, let's say for a parameter like `-profile="My Special Profile"`.
+When the call is made, any parameter that includes our magic `%path%` token will have that token replaced with the actual file path. You can embed the token in a longer string, like `-o{%path%}`, and it all works.
+
+!!! info "Quotes"
+    If you use a bare path as a parameter--which here would be just `%path%`--then in the terminal we might be careful to type `firefox "%path%"` to wrap whitespace and not break things. **You do not have to do that here, and in fact it is important not to add those quotes when they are not needed.** You only need to use quotes here if it is definitely asked for (and usually _inside_ a parameter, let's say for a parameter like `-profile="My Special Profile"`).
 
 If your call includes multiple parameters, you add multiple, like this:
 
 [![](images/executable_manager_command_template_multiple.png)](images/executable_manager_command_template_multiple.png)
+
+If the call uses two-part arguments that use an equals sign, like `-k=32`, consider that one parameter. Some executables will accept that as `-k 32` too. If you are adding two-part parameters that have whitespace between them, you probably want to pipe this here as two separate parameters. Any time you have legit whitespace, consider that a parameter break.
 
 If you have a complicated executable to call that has dozens of difficult parameters, just roll it into a little .sh or .py script that takes the %path% and invoke that from hydrus instead.
 
