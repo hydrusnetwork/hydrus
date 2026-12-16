@@ -1138,7 +1138,7 @@ class ExternalLookupTagsPanel( QW.QWidget ):
         
         self._fetch_button.setEnabled( False )
         self._script_management.setVisible( True )
-        self._external_lookup_choice.setVisible( False )
+        self._external_lookup_status.setVisible( False )
         self._SetTags( [] )
         
         stop_time = HydrusTime.GetNow() + 30
@@ -1201,7 +1201,7 @@ class ExternalLookupTagsPanel( QW.QWidget ):
         
         self._fetch_button.setEnabled( False )
         self._script_management.setVisible( False )
-        self._external_lookup_choice.setVisible( True )
+        self._external_lookup_status.setVisible( True )
         self._SetTags( [] )
         
         ( m, ) = self._media
