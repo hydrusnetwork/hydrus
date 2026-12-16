@@ -35,6 +35,28 @@
             <h1 id="changelog"><a href="#changelog">changelog</a></h1>
             <ul>
                 <li>
+                    <h2 id="version_699"><a href="#version_699">version 699</a></h2>
+                    <ul>
+                        <li><h3>tag suggestions</h3></li>
+                        <li>the 'manage tags' dialog's newly updated 'external lookups' tag suggestions box (you can turn this on under`options-&gt;tag suggestions`) now has a little status panel for external calls. you can see how they are doing, hit a stop button to cancel them early, and when they are done, there's a button to see/open/copy any parsed urls, tags, hashes, notes, and source times the call produced and parsed</li>
+                        <li>brushed up the executable manager help at https://hydrusnetwork.github.io/hydrus/external_programs.html and added screenshots</li>
+                        <li><h3>subscription query and string conversion editing</h3></li>
+                        <li>the 'edit subscription' dialog has a new 'edit query texts' button that allows you to apply the hydrus string conversion system on the selected queries. prepend text, select the n through mth characters, do a regex substitution, whatever you like. a couple of dialogs walk you through a preview and any conflicts</li>
+                        <li>I've updated the string converter UI to have a nice new multiline test panel, basically an updated copy of the thing the larger 'string processor' guy gets. it can now ingest multiple strings from its dialog parent and will show the expected conversions with live updates and everything. clicking a single string will show each conversion step on that string</li>
+                        <li>the multiline test panel now allows you to edit or re-order the starting texts</li>
+                        <li><h3>misc</h3></li>
+                        <li>improved some of the exclude/invert verbiage in the `tag-&gt;search` menu. it should say nice human 'exclude x from current search' more</li>
+                        <li>if you have two filesize predicates that overlap range, such as `&lt;x` and `&lt;y`, the file search now correctly selects the most restrictive range to use. previously it selected pseudorandomly (issue #2136)</li>
+                        <li><h3>boring cleanup</h3></li>
+                        <li>updated the multiline and single line test panels in string processing to handle more conversion object types and pass around multiline test data better. cleaned up many hacks around here, removed old code, and improved signalling</li>
+                        <li>'queue' lists that have the up/delete/down buttons on the side now have better button fit and pleasant post-delete re-selection of an appropriate new row</li>
+                        <li>all string processing panels (converter, joiner, match, slicer, sorter, splitter, tag filter, and processor) now take the formalised multiline test data object for example string handover. still hacky in plenty of places</li>
+                        <li>the executable manager now has a bit of infrastructure to allow for call status reporting and user cancel events to kill the subprocess early</li>
+                        <li>normalised a lot of the implies/implied nomenclature in the sibling and parents system, in prep for a full optimisation pass around sibling, ideal, ancestor, and descendent fetching</li>
+                        <li>mandatory db update delay is reduced from 2 seconds to 0.25 seconds</li>
+                    </ul>
+                </li>
+                <li>
                     <h2 id="version_698"><a href="#version_698">version 698</a></h2>
                     <ul>
                         <li><h3>misc</h3></li>
