@@ -526,9 +526,10 @@ class ListBoxItemPredicate( ListBoxItem ):
         elif self._predicate.GetType() == ClientSearchPredicate.PREDICATE_TYPE_NAMESPACE:
             
             namespace = self._predicate.GetValue()
+            prefix = '' if self._predicate.IsInclusive() else '-'
             
             # this is useful for workflow
-            texts = [ '{}:*'.format( namespace ) ]
+            texts = [ prefix + '{}:*'.format( namespace ) ]
             
         elif self._predicate.GetType() == ClientSearchPredicate.PREDICATE_TYPE_PARENT:
             
@@ -537,8 +538,9 @@ class ListBoxItemPredicate( ListBoxItem ):
         elif self._predicate.GetType() == ClientSearchPredicate.PREDICATE_TYPE_WILDCARD:
             
             wildcard = self._predicate.GetValue()
+            prefix = '' if self._predicate.IsInclusive() else '-'
             
-            texts = [ wildcard ]
+            texts = [ prefix + wildcard ]
             
         else:
             
