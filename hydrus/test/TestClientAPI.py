@@ -24,6 +24,7 @@ from hydrus.core import HydrusText
 from hydrus.core import HydrusTime
 from hydrus.core.files import HydrusFilesPhysicalStorage
 from hydrus.core.files.images import HydrusImageThumbnails
+from hydrus.core.networking import HydrusServerResources
 
 from hydrus.client import ClientAPI
 from hydrus.client import ClientConstants as CC
@@ -8709,6 +8710,26 @@ class TestClientAPI( unittest.TestCase ):
         
         self.assertIn( 'inline', response.headers[ 'Content-Disposition' ] )
         
+        def check_head( request_headers, get_response ):
+
+            with mock.patch.object( HydrusServerResources, 'open', wraps = open, create = True ) as file_open:
+
+                connection.request( 'HEAD', path, headers = request_headers )
+                head_response = connection.getresponse()
+
+                self.assertEqual( head_response.read(), b'' )
+                file_open.assert_not_called()
+
+
+            self.assertEqual( head_response.status, get_response.status )
+
+            for header in ( 'Content-Length', 'Content-Type', 'Content-Disposition', 'Content-Range', 'Accept-Ranges', 'Cache-Control' ):
+
+                self.assertEqual( head_response.getheader( header ), get_response.getheader( header ) )
+
+
+        check_head( headers, response )
+
         # succeed with attachment
         
         path = '/get_files/file?file_id={}&download=true'.format( 1 )
@@ -8749,6 +8770,8 @@ class TestClientAPI( unittest.TestCase ):
         
         self.assertEqual( data, actual_data )
         
+        check_head( partial_headers, response )
+
         # n onwards range request
         
         path = '/get_files/file?file_id={}'.format( 1 )
