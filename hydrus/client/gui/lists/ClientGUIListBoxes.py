@@ -2017,7 +2017,7 @@ class ListBox( QW.QScrollArea ):
         raise HydrusExceptions.DataMissing()
         
     
-    def _GetLogicalIndexUnderMouse( self, mouse_event ):
+    def _GetLogicalIndexUnderMouse( self, mouse_event ) -> int | None:
         
         positional_index = self._GetPositionalIndexUnderMouse( mouse_event )
         
@@ -2471,7 +2471,7 @@ class ListBox( QW.QScrollArea ):
         return ClientGUIAsync.AsyncQtUpdater( 'tags list box text info updater', self, loading_callable, work_callable, publish_callable, pre_work_callable = pre_work_callable )
         
     
-    def _LogicalIndexIsSelected( self, logical_index ):
+    def _LogicalIndexIsSelected( self, logical_index: int ):
         
         try:
             
@@ -2951,11 +2951,14 @@ class ListBox( QW.QScrollArea ):
                             
                             logical_index = self._GetLogicalIndexUnderMouse( event )
                             
-                            if not self._LogicalIndexIsSelected( logical_index ):
+                            if logical_index is not None:
                                 
-                                # ok we will assume that the user just deselected with the first ctrl-click, and to fudge the awkward moment, we will sneakily re-select it
-                                
-                                self._Hit( False, True, logical_index )
+                                if not self._LogicalIndexIsSelected( logical_index ):
+                                    
+                                    # ok we will assume that the user just deselected with the first ctrl-click, and to fudge the awkward moment, we will sneakily re-select it
+                                    
+                                    self._Hit( False, True, logical_index )
+                                    
                                 
                             
                         
