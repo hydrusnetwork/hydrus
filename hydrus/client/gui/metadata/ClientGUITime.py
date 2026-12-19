@@ -1405,7 +1405,7 @@ class TimeDeltaWidget( QW.QWidget ):
             
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             

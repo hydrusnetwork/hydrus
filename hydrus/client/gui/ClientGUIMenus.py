@@ -24,7 +24,7 @@ def AddLastClickMemory( gui_item ):
     
     class _ClickMemoryFilter( QC.QObject ):
         
-        def eventFilter(self, watched, event):
+        def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
             
             if event.type() == QC.QEvent.Type.MouseButtonPress:
                 
@@ -359,7 +359,7 @@ def DestroyMenu( menu: QW.QMenu | None ):
 
 class StatusBarRedirectFilter( QC.QObject ):
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             

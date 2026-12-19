@@ -1223,7 +1223,7 @@ class AutoCompleteDropdown( CAC.ApplicationCommandProcessorMixin, QW.QWidget ):
         self._DropdownHideShow()
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             

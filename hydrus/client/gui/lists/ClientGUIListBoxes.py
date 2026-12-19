@@ -2918,7 +2918,7 @@ class ListBox( QW.QScrollArea ):
             
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             
@@ -2927,6 +2927,8 @@ class ListBox( QW.QScrollArea ):
             if watched == self.widget() and self.isEnabled():
                 
                 if event.type() == QC.QEvent.Type.MouseButtonPress:
+                    
+                    event = typing.cast( QG.QMouseEvent, event )
                     
                     self._HandleClick( event )
                     
@@ -2941,6 +2943,8 @@ class ListBox( QW.QScrollArea ):
                     event.ignore()
                     
                 elif event.type() == QC.QEvent.Type.MouseButtonDblClick:
+                    
+                    event = typing.cast( QG.QMouseEvent, event )
                     
                     if event.button() == QC.Qt.MouseButton.LeftButton:
                         
@@ -3543,7 +3547,7 @@ class ListBoxTags( ListBox ):
         pass
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             
@@ -3552,6 +3556,8 @@ class ListBoxTags( ListBox ):
             if watched == self.widget():
                 
                 if event.type() == QC.QEvent.Type.MouseButtonPress:
+                    
+                    event = typing.cast( QG.QMouseEvent, event )
                     
                     if event.button() == QC.Qt.MouseButton.MiddleButton:
                         

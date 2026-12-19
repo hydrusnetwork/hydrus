@@ -635,7 +635,7 @@ class ListEnterCatcher( QC.QObject ):
         self._thumbnail_pair_list.installEventFilter( self )
         
     
-    def eventFilter( self, obj, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         # we can't use the normal activated guy since this appears to not stop enter propagation, allowing the dialog to close immediately after lol
         # this signals to stop event propagation

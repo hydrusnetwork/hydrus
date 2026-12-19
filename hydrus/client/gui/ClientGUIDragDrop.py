@@ -242,7 +242,7 @@ class FileDropTarget( QC.QObject ):
         self._media_callable = media_callable
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             
@@ -260,6 +260,8 @@ class FileDropTarget( QC.QObject ):
                     
                 
             elif event.type() in ( QC.QEvent.Type.DragEnter, QC.QEvent.Type.DragMove ):
+                
+                event = typing.cast( QG.QDropEvent, event )
                 
                 event.acceptProposedAction()
                 

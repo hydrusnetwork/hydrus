@@ -2638,7 +2638,7 @@ class PagesNotebook( ClientGUIPagesTreeView.TabWidgetWithDnD ):
         self._RenamePage( index )
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             
@@ -2687,8 +2687,6 @@ class PagesNotebook( ClientGUIPagesTreeView.TabWidgetWithDnD ):
                 
                 if event.type() == QC.QEvent.Type.MouseButtonDblClick:
                     
-                    event = typing.cast( QG.QMouseEvent, event )
-                    
                     if event.button() == QC.Qt.MouseButton.LeftButton and over_tab_greyspace and not over_a_tab:
                         
                         self.EventNewPageFromScreenPosition( mouse_pos )
@@ -2697,8 +2695,6 @@ class PagesNotebook( ClientGUIPagesTreeView.TabWidgetWithDnD ):
                         
                     
                 elif event.type() == QC.QEvent.Type.MouseButtonRelease:
-                    
-                    event = typing.cast( QG.QMouseEvent, event )
                     
                     if event.button() == QC.Qt.MouseButton.RightButton and ( over_a_tab or over_tab_greyspace ):
                         

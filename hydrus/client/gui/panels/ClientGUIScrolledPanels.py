@@ -16,7 +16,7 @@ from hydrus.client.gui import QtPorting as QP
 
 class ResizingEventFilter( QC.QObject ):
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             

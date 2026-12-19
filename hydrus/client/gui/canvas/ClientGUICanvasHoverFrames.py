@@ -563,7 +563,7 @@ class CanvasHoverFrame( QW.QFrame ):
             
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             
@@ -1669,7 +1669,7 @@ class InboxIconClickFilter( QC.QObject ):
         self._click_callable = click_callable
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             
@@ -2108,7 +2108,7 @@ class NotePanel( QW.QWidget ):
         CG.client_controller.pub( 'clipboard', 'text', copy_text )
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             

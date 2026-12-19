@@ -352,7 +352,7 @@ class CanvasLayout( QW.QLayout ):
 
 class LayoutEventSilencer( QC.QObject ):
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             
@@ -1737,7 +1737,7 @@ class MediaContainerDragClickReportingFilter( QC.QObject ):
         self._canvas = parent
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             

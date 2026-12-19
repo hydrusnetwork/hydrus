@@ -1228,7 +1228,7 @@ class PopupMessageManager( QW.QFrame ):
         self.MakeSureEverythingFits()
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             

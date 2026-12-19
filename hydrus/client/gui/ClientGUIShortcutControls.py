@@ -1,4 +1,7 @@
+import typing
+
 from qtpy import QtCore as QC
+from qtpy import QtGui as QG
 from qtpy import QtWidgets as QW
 
 from hydrus.core import HydrusExceptions
@@ -424,9 +427,11 @@ class KeyboardShortcutWidget( QW.QLineEdit ):
         self.setText( display_string )
         
     
-    def eventFilter( self, watched, event ) -> bool:
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         if event.type() == QC.QEvent.Type.KeyPress:
+            
+            event = typing.cast( QG.QKeyEvent, event )
             
             shortcut = ClientGUIShortcuts.ConvertKeyEventToShortcut( event, shortcuts_merge_non_number_numpad_override = self._shortcuts_merge_non_number_numpad )
             

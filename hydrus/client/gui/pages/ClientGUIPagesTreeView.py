@@ -1,3 +1,5 @@
+import typing
+
 from qtpy import QtCore as QC
 from qtpy import QtWidgets as QW
 from qtpy import QtGui as QG
@@ -746,9 +748,11 @@ class TreeViewWithDnD( QW.QTreeView ):
         self.viewport().installEventFilter( self )
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         if watched is self.viewport() and event.type() in ( QC.QEvent.Type.DragEnter, QC.QEvent.Type.DragMove, QC.QEvent.Type.Drop ):
+            
+            event = typing.cast( QG.QDropEvent, event )
             
             mime_data = event.mimeData()
             
@@ -756,6 +760,7 @@ class TreeViewWithDnD( QW.QTreeView ):
                 
                 return super().eventFilter( watched, event )
                 
+            
             if event.type() == QC.QEvent.Type.DragMove:
                 
                 option_name = 'page_drag_change_tab_with_shift' if event.modifiers() & QC.Qt.KeyboardModifier.ShiftModifier else 'page_drag_change_tab_normally'
@@ -775,6 +780,7 @@ class TreeViewWithDnD( QW.QTreeView ):
                         
                     
                 
+            
             if event.type() == QC.QEvent.Type.Drop:
                 
                 dest_notebook = None
@@ -800,6 +806,7 @@ class TreeViewWithDnD( QW.QTreeView ):
                 
                 event.acceptProposedAction()
                 
+            
             return True
             
         return super().eventFilter( watched, event )

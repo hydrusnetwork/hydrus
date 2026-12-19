@@ -928,7 +928,7 @@ class ButtonWithMenuArrow( QW.QToolButton ):
         raise NotImplementedError()
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             
@@ -2199,7 +2199,7 @@ class TextCatchEnterEventFilter( QC.QObject ):
         self._callable = HydrusData.Call( callable, *args, **kwargs )
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             

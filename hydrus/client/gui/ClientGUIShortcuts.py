@@ -917,7 +917,12 @@ def ConvertMouseEventToShortcut( event: QG.QMouseEvent | QG.QWheelEvent ):
     return None
     
 
-def IShouldCatchShortcutEvent( event_handler_owner: QC.QObject, event_catcher: QW.QWidget, event: QC.QEvent | None = None, child_tlw_classes_who_can_pass_up: collections.abc.Collection[ type ] | None = None ):
+def IShouldCatchShortcutEvent( event_handler_owner: QC.QObject, event_catcher: QC.QObject, event: QC.QEvent | None = None, child_tlw_classes_who_can_pass_up: collections.abc.Collection[ type ] | None = None ):
+    
+    if not isinstance( event_catcher, QW.QWidget ):
+        
+        return False
+        
     
     do_focus_test = True
     
@@ -1723,11 +1728,13 @@ class ShortcutsHandler( QC.QObject ):
         win.installEventFilter( self )
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             
             if event.type() == QC.QEvent.Type.KeyPress:
+                
+                event = typing.cast( QG.QKeyEvent, event )
                 
                 i_should_catch_shortcut_event = IShouldCatchShortcutEvent( self._filter_target, watched, event = event )
                 
@@ -1768,11 +1775,18 @@ class ShortcutsHandler( QC.QObject ):
                 
                 if event.type() in ( QC.QEvent.Type.MouseButtonPress, QC.QEvent.Type.MouseButtonRelease, QC.QEvent.Type.MouseButtonDblClick, QC.QEvent.Type.Wheel ):
                     
+                    if event.type() == QC.QEvent.Type.Wheel:
+                        
+                        event = typing.cast( QG.QWheelEvent, event )
+                        
+                    else:
+                        
+                        event = typing.cast( QG.QMouseEvent, event )
+                        
+                    
                     global CUMULATIVE_MOUSEWARP_MANHATTAN_LENGTH
                     
                     if event.type() == QC.QEvent.Type.MouseButtonPress:
-                        
-                        event = typing.cast( QG.QMouseEvent, event )
                         
                         self._last_click_down_position = event.globalPosition().toPoint()
                         
@@ -1794,8 +1808,6 @@ class ShortcutsHandler( QC.QObject ):
                         
                     
                     if event.type() == QC.QEvent.Type.MouseButtonRelease:
-                        
-                        event = typing.cast( QG.QMouseEvent, event )
                         
                         release_press_pos = event.globalPosition().toPoint()
                         
@@ -1957,7 +1969,7 @@ class ShortcutsDeactivationCatcher( QC.QObject ):
         widget.window().installEventFilter( self )
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             

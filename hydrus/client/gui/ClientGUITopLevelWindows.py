@@ -920,7 +920,7 @@ class MaximiseRestoreCatcher( QC.QObject ):
         parent.installEventFilter( self )
         
     
-    def eventFilter( self, watched, event ):
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             

@@ -68,7 +68,7 @@ class FocusEventFilter(QC.QObject):
         super().__init__(parent)
         
 
-    def eventFilter(self, watched, event) -> bool:
+    def eventFilter( self, watched: QC.QObject, event: QC.QEvent ) -> bool:
         
         try:
             
