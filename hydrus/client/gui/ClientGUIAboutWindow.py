@@ -166,6 +166,20 @@ def ShowAboutWindow( win: QW.QWidget ):
     library_version_lines.append( 'db transaction commit period: {}'.format( HydrusTime.TimeDeltaToPrettyTimeDelta( HG.db_transaction_commit_period ) ) )
     library_version_lines.append( 'db using memory for temp?: {}'.format( HG.no_db_temp_files ) )
     
+    library_version_lines.append( '' )
+    
+    fastest = CG.client_controller.gui.GetFastestRefreshRate()
+    animation = CG.client_controller.gui.GetAnimationRefreshRate()
+    
+    if fastest != animation:
+        
+        library_version_lines.append( f'animation refresh rate: {animation:.2f}Hz; fastest screen refresh rate: {fastest:.2f}Hz' )
+        
+    else:
+        
+        library_version_lines.append( f'refresh rate: {fastest:.2f}Hz' )
+        
+    
     description_versions = 'This is the media management application of the hydrus software suite.' + '\n' * 2 + '\n'.join( library_version_lines )
     
     #

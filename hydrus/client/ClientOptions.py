@@ -685,6 +685,7 @@ class ClientOptions( HydrusSerialisable.SerialisableBase ):
             'command_palette_limit_favourite_searches_results' : None,
             'treeview_alignment' : None,
             'threshold_for_dropping_seekbar_media_to_bottom' : 20,
+            'forced_animation_framerate' : None,
         }
         
         #

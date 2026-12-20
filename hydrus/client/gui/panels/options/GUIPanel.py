@@ -76,6 +76,11 @@ class GUIPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         self._options_search_bar_top_of_window.addItem( 'top of this window', True )
         self._options_search_bar_top_of_window.addItem( 'bottom of this window', False )
         
+        none_phrase = f'use fastest detected ({CG.client_controller.gui.GetFastestRefreshRate():.2f}Hz)'
+        
+        self._forced_animation_framerate = ClientGUICommon.NoneableSpinCtrl( self._misc_panel, 60, min = 1, max = 10000, none_phrase = none_phrase, unit = 'Hz' )
+        self._forced_animation_framerate.setToolTip( ClientGUIFunctions.WrapToolTip( 'This should update as soon as you close the options dialog; no client restart needed.' ) )
+        
         #
         
         frame_locations_panel = ClientGUICommon.StaticBox( self, 'frame locations' )
@@ -135,6 +140,8 @@ class GUIPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         self._options_search_bar_top_of_window.SetValue( self._new_options.GetBoolean( 'options_search_bar_top_of_window' ) )
         
+        self._forced_animation_framerate.SetValue( self._new_options.GetNoneableInteger( 'forced_animation_framerate' ) )
+        
         self._disable_get_safe_position_test.setChecked( self._new_options.GetBoolean( 'disable_get_safe_position_test' ) )
         self._fuzzy_relocate_on_get_safe_position_test.setChecked( self._new_options.GetBoolean( 'fuzzy_relocate_on_get_safe_position_test' ) )
         
@@ -173,6 +180,7 @@ class GUIPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         rows.append( ( 'Use Native MenuBar (if available): ', self._use_native_menubar ) )
         rows.append( ( 'Remember last open options panel in this window: ', self._remember_options_window_panel ) )
         rows.append( ( 'Put the options search bar at the: ', self._options_search_bar_top_of_window ) )
+        rows.append( ( 'UI animation framerate: ', self._forced_animation_framerate ) )
         rows.append( ( 'TEST: Use your locale for integer rendering: ', self._use_qt_locale_for_human_int ) )
         rows.append( ( 'EXPERIMENTAL: Bytes strings >1KB pseudo significant figures: ', self._human_bytes_sig_figs ) )
         rows.append( ( '(WINDOWS, USUALLY) BUGFIX: Set child windows as non-tool flagged: ', self._not_make_child_frames_qt_tool ) )
@@ -399,6 +407,7 @@ class GUIPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         self._new_options.SetBoolean( 'use_qt_file_dialogs', self._use_qt_file_dialogs.isChecked() )
         self._new_options.SetBoolean( 'remember_options_window_panel', self._remember_options_window_panel.isChecked() )
         self._new_options.SetBoolean( 'options_search_bar_top_of_window', self._options_search_bar_top_of_window.GetValue() )
+        self._new_options.SetNoneableInteger( 'forced_animation_framerate', self._forced_animation_framerate.GetValue() )
         self._new_options.SetBoolean( 'disable_get_safe_position_test', self._disable_get_safe_position_test.isChecked() )
         self._new_options.SetBoolean( 'fuzzy_relocate_on_get_safe_position_test', self._fuzzy_relocate_on_get_safe_position_test.isChecked() )
         self._new_options.SetBoolean( 'fuzzy_relocate_on_get_safe_position_test_only_for_self_sizing_media_viewer_canvas', self._fuzzy_relocate_on_get_safe_position_test_only_for_self_sizing_media_viewer_canvas.isChecked() )

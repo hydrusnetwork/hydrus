@@ -5,6 +5,7 @@ from qtpy import QtWidgets as QW
 from qtpy import QtGui as QG
 
 from hydrus.core import HydrusConstants as HC
+from hydrus.core import HydrusData
 from hydrus.core import HydrusText
 
 from hydrus.client import ClientGlobals as CG
@@ -170,6 +171,34 @@ def GetDisplayPosition( window ):
 def GetDisplaySize( window ):
     
     return window.screen().availableGeometry().size()
+    
+
+def GetFastestRefreshRate() -> float:
+    
+    try:
+        
+        seen_rates = [ screen.refreshRate() for screen in QG.QGuiApplication.screens() ]
+        
+    except Exception as e:
+        
+        HydrusData.Print( f'When fetching screen refresh rates, I encountered this error (and thus defaulted to 60): {e}' )
+        
+        return 60.0
+        
+    
+    if len( seen_rates ) > 0:
+        
+        fastest = max( seen_rates )
+        
+        fastest = max( 30, fastest )
+        fastest = min( fastest, 480 )
+        
+        return fastest
+        
+    else:
+        
+        return 60.0
+        
     
 
 def GetLighterDarkerColour( colour, intensity = 3 ):

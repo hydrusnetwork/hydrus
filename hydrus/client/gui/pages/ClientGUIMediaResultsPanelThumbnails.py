@@ -38,8 +38,6 @@ from hydrus.client.media import ClientMediaList
 from hydrus.client.metadata import ClientTags
 from hydrus.client.metadata import ClientRatings
 
-FRAME_DURATION_60FPS = 1.0 / 60
-
 WE_HAVE_SHOWN_THE_MAX_VIRTUAL_HEIGHT_WARNING = False
 
 def ShouldShowRatingInThumbnail( media: ClientMedia.Media, service_key: bytes ) -> bool:
@@ -98,6 +96,9 @@ class MediaResultsPanelThumbnails( ClientGUIMediaResultsPanel.MediaResultsPanel 
     
     def __init__( self, parent, page_key, page_manager: ClientGUIPageManager.PageManager, media_results ):
         
+        self._animation_refresh_rate: float = 60.0
+        self._animation_frame_duration: float = 1.0 / self._animation_refresh_rate
+        
         self._drag_init_coordinates = None
         self._drag_click_timestamp_ms = 0
         self._drag_prefire_event_count = 0
@@ -123,6 +124,8 @@ class MediaResultsPanelThumbnails( ClientGUIMediaResultsPanel.MediaResultsPanel 
         
         self._ArrangeThumbnails()
         
+        self.UpdateAnimationRefreshRate()
+        
         CG.client_controller.sub( self, 'MaintainPageCache', 'memory_maintenance_pulse' )
         CG.client_controller.sub( self, 'NotifyFilesNeedRedraw', 'notify_files_need_redraw' )
         CG.client_controller.sub( self, 'NewThumbnails', 'new_thumbnails' )
@@ -130,6 +133,7 @@ class MediaResultsPanelThumbnails( ClientGUIMediaResultsPanel.MediaResultsPanel 
         CG.client_controller.sub( self, 'NotifyNewThumbnailLayoutRules', 'thumbnail_layout_changed' )
         CG.client_controller.sub( self, 'RedrawAllThumbnails', 'refresh_all_tag_presentation_gui' )
         CG.client_controller.sub( self, 'WaterfallThumbnails', 'waterfall_thumbnails' )
+        CG.client_controller.sub( self, 'UpdateAnimationRefreshRate', 'new_animation_refresh_rate' )
         
     
     def _ArrangeThumbnails( self ):
@@ -1654,7 +1658,7 @@ class MediaResultsPanelThumbnails( ClientGUIMediaResultsPanel.MediaResultsPanel 
     
     def TIMERAnimationUpdate( self ):
         
-        if HydrusTime.GetNowFloat() - self._last_animation_update_time_float < FRAME_DURATION_60FPS:
+        if HydrusTime.GetNowFloat() - self._last_animation_update_time_float < self._animation_frame_duration:
             
             return
             
@@ -1684,6 +1688,12 @@ class MediaResultsPanelThumbnails( ClientGUIMediaResultsPanel.MediaResultsPanel 
             
             CG.client_controller.gui.UnregisterAnimationUpdateWindow( self )
             
+        
+    
+    def UpdateAnimationRefreshRate( self ):
+        
+        self._animation_refresh_rate = CG.client_controller.gui.GetAnimationRefreshRate()
+        self._animation_frame_duration = 1.0 / self._animation_refresh_rate
         
     
     def WaterfallThumbnails( self, page_key, medias ):

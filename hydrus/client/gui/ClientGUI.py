@@ -665,6 +665,8 @@ class FrameGUI( CAC.ApplicationCommandProcessorMixin, ClientGUITopLevelWindows.M
         
         self._ui_update_windows = set()
         
+        self._fastest_refresh_rate = ClientGUIFunctions.GetFastestRefreshRate()
+        
         self._animation_update_timer = QC.QTimer( self )
         self._animation_update_timer.setTimerType( QC.Qt.TimerType.PreciseTimer )
         self._animation_update_timer.timeout.connect( self.TIMEREventAnimationUpdate )
@@ -4706,6 +4708,18 @@ ATTACH "client.mappings.db" as external_mappings;'''
         self.SetStatusBarDirty()
         self._controller.pub( 'refresh_page_name' )
         
+        refresh_rate_changed = test_new_options.GetNoneableInteger( 'forced_animation_framerate' ) != original_new_options.GetNoneableInteger( 'forced_animation_framerate' )
+        
+        # good place for a general refresh
+        self._fastest_refresh_rate = ClientGUIFunctions.GetFastestRefreshRate()
+        
+        if refresh_rate_changed:
+            
+            self._UpdateAnimationTimerInterval()
+            
+            self._controller.pub( 'new_animation_refresh_rate' )
+            
+        
         CG.client_controller.ReinitGlobalSettings()
         
         self._menu_item_help_darkmode.setChecked( CG.client_controller.new_options.GetString( 'current_colourset' ) == 'darkmode' )
@@ -7393,6 +7407,18 @@ The password is cleartext here but obscured in the entry dialog. Enter a blank p
             
         
     
+    def _UpdateAnimationTimerInterval( self ):
+        
+        if self._animation_update_timer is not None:
+            
+            animation_framerate = self.GetAnimationRefreshRate()
+            
+            interval_ms = int( 1000.0 / ( animation_framerate * 1.05 ) )
+            
+            self._animation_update_timer.setInterval( interval_ms )
+            
+        
+    
     def _UpdateMenuPagesCountIfDirty( self ):
         
         if self._pages_count_dirty:
@@ -8033,6 +8059,20 @@ The password is cleartext here but obscured in the entry dialog. Enter a blank p
             
         
     
+    def GetAnimationRefreshRate( self ) -> float:
+        
+        forced_animation_framerate = self._new_options.GetNoneableInteger( 'forced_animation_framerate' )
+        
+        if forced_animation_framerate is None:
+            
+            return self._fastest_refresh_rate
+            
+        else:
+            
+            return forced_animation_framerate
+            
+        
+    
     def GetCurrentPage( self ):
         
         return self._notebook.GetCurrentMediaPage()
@@ -8046,6 +8086,11 @@ The password is cleartext here but obscured in the entry dialog. Enter a blank p
     def GetDropTarget( self ) -> "ClientGUIDragDrop.FileDropTarget":
         
         return self._drop_target
+        
+    
+    def GetFastestRefreshRate( self ) -> float:
+        
+        return self._fastest_refresh_rate
         
     
     def GetMPVWidget( self, parent ):
@@ -8839,7 +8884,7 @@ The password is cleartext here but obscured in the entry dialog. Enter a blank p
         
         if self._animation_update_timer is not None and not self._animation_update_timer.isActive():
             
-            self._animation_update_timer.setInterval( 5 )
+            self._UpdateAnimationTimerInterval()
             
             self._animation_update_timer.start()
             
