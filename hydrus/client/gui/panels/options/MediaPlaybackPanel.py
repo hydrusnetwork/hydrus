@@ -1,5 +1,6 @@
 import os
 
+from qtpy import QtCore as QC
 from qtpy import QtWidgets as QW
 
 from hydrus.core import HydrusConstants as HC
@@ -87,6 +88,13 @@ class MediaPlaybackPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         self._always_loop_animations = QW.QCheckBox( animations_panel )
         self._always_loop_animations.setToolTip( ClientGUIFunctions.WrapToolTip( 'Some GIFS and APNGs have metadata specifying how many times they should be played, usually 1. Uncheck this to obey that number.' ) )
+        
+        #
+        
+        audio_panel = ClientGUICommon.StaticBox( self, 'audio playback' )
+        
+        self._audio_player_width = ClientGUICommon.BetterSpinBox( audio_panel, min = 10, max = 15000 )
+        self._audio_player_height = ClientGUICommon.BetterSpinBox( audio_panel, min = 10, max = 15000 )
         
         #
         
@@ -215,6 +223,9 @@ class MediaPlaybackPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         self._mpv_destruction_test.setChecked( self._new_options.GetBoolean( 'mpv_destruction_test' ) )
         self._do_not_setgeometry_on_an_mpv.setChecked( self._new_options.GetBoolean( 'do_not_setgeometry_on_an_mpv' ) )
         
+        self._audio_player_width.setValue( self._new_options.GetInteger( 'audio_player_width' ) )
+        self._audio_player_height.setValue( self._new_options.GetInteger( 'audio_player_height' ) )
+        
         self._mpv_preferred_audio_device.SetValue( self._new_options.GetNoneableString( 'mpv_preferred_audio_device' ) )
         
         self._qt_media_player_opengl_test.setChecked( self._new_options.GetBoolean( 'qt_media_player_opengl_test' ) )
@@ -276,6 +287,8 @@ class MediaPlaybackPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         zoom_panel.Add( gridbox, CC.FLAGS_EXPAND_SIZER_PERPENDICULAR )
         
+        #
+        
         rows = []
         
         rows.append( ( 'Start animations this % in:', self._animation_start_position ) )
@@ -284,6 +297,28 @@ class MediaPlaybackPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         gridbox = ClientGUICommon.WrapInGrid( animations_panel, rows )
         
         animations_panel.Add( gridbox, CC.FLAGS_EXPAND_SIZER_PERPENDICULAR )
+        
+        #
+        
+        rows = []
+        
+        rows.append( ( 'Audio player width:', self._audio_player_width ) )
+        rows.append( ( 'Audio player height:', self._audio_player_height ) )
+        
+        gridbox = ClientGUICommon.WrapInGrid( audio_panel, rows )
+        
+        label = 'Both the mpv and Qt players support audio formats, and they will try to load any included album art; otherwise they show a black rectangle.'
+        label += '\n\n'
+        label += 'The initial size of the audio player is fixed.'
+        
+        st = ClientGUICommon.BetterStaticText( audio_panel, label )
+        st.setWordWrap( True )
+        st.setAlignment( QC.Qt.AlignmentFlag.AlignCenter )
+        
+        audio_panel.Add( st, CC.FLAGS_EXPAND_PERPENDICULAR )
+        audio_panel.Add( gridbox, CC.FLAGS_EXPAND_SIZER_PERPENDICULAR )
+        
+        #
         
         rows = []
         
@@ -311,6 +346,8 @@ class MediaPlaybackPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         mpv_panel.Add( st, CC.FLAGS_EXPAND_PERPENDICULAR )
         mpv_panel.Add( gridbox, CC.FLAGS_EXPAND_SIZER_PERPENDICULAR )
         
+        #
+        
         rows = []
         
         rows.append( self._qt_media_player_initialise_audio_devices_button )
@@ -322,6 +359,8 @@ class MediaPlaybackPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         gridbox = ClientGUICommon.WrapInGrid( qt_media_panel, rows )
         
         qt_media_panel.Add( gridbox, CC.FLAGS_EXPAND_SIZER_PERPENDICULAR )
+        
+        #
         
         rows = []
         
@@ -350,6 +389,7 @@ class MediaPlaybackPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         QP.AddToLayout( vbox, zoom_panel, CC.FLAGS_EXPAND_PERPENDICULAR )
         QP.AddToLayout( vbox, transparency_panel, CC.FLAGS_EXPAND_PERPENDICULAR )
         QP.AddToLayout( vbox, animations_panel, CC.FLAGS_EXPAND_PERPENDICULAR )
+        QP.AddToLayout( vbox, audio_panel, CC.FLAGS_EXPAND_PERPENDICULAR )
         QP.AddToLayout( vbox, filetype_handling_panel, CC.FLAGS_EXPAND_BOTH_WAYS )
         QP.AddToLayout( vbox, mpv_panel, CC.FLAGS_EXPAND_PERPENDICULAR )
         QP.AddToLayout( vbox, qt_media_panel, CC.FLAGS_EXPAND_PERPENDICULAR )
@@ -635,6 +675,9 @@ class MediaPlaybackPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         self._new_options.SetBoolean( 'persist_media_window_qt_media_player', self._persist_media_window_qt_media_player.isChecked() )
         
         self._new_options.SetNoneableString( 'mpv_preferred_audio_device', self._mpv_preferred_audio_device.GetValue() )
+        
+        self._new_options.SetInteger( 'audio_player_width', self._audio_player_width.value() )
+        self._new_options.SetInteger( 'audio_player_height', self._audio_player_height.value() )
         
         if self._qt_media_player_preferred_audio_device.isEnabled():
             

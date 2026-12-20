@@ -210,6 +210,37 @@ class QtMediaPlayer( CAC.ApplicationCommandProcessorMixin, QW.QWidget ):
         CG.client_controller.sub( self, 'UpdateFromTransparencyOptions', 'new_transparency_options' )
         
     
+    def _DrawAnyAudioArt( self ):
+        
+        if self._media is not None and self._media.GetMime() in HC.AUDIO:
+            
+            m = self._media_player.metaData()
+            
+            image = m.value( QM.QMediaMetaData.Key.CoverArtImage )
+            
+            if image is None:
+                
+                image = m.value( QM.QMediaMetaData.Key.ThumbnailImage )
+                
+            
+            if image is not None:
+                
+                pixmap = QG.QPixmap.fromImage( image )
+                
+                pixmap = pixmap.scaled(
+                    self.size(),
+                    QC.Qt.AspectRatioMode.KeepAspectRatio,
+                    QC.Qt.TransformationMode.SmoothTransformation
+                )
+                
+                self._my_audio_image_label.setPixmap( pixmap )
+                
+                self._my_audio_placeholder.setVisible( False )
+                self._my_audio_image_label.setVisible( True )
+                
+            
+        
+    
     def _EnsureAudioOutputIsGood( self ):
         
         if CG.client_controller.new_options.GetBoolean( 'qt_media_player_no_audio_device' ):
@@ -591,36 +622,7 @@ class QtMediaPlayer( CAC.ApplicationCommandProcessorMixin, QW.QWidget ):
     
     def NotifyQMetaDataChanged( self ):
         
-        if self._media is not None:
-            
-            if self._media.GetMime() in HC.AUDIO:
-                
-                m = self._media_player.metaData()
-                
-                image = m.value( QM.QMediaMetaData.Key.CoverArtImage )
-                
-                if image is None:
-                    
-                    image = m.value( QM.QMediaMetaData.Key.ThumbnailImage )
-                    
-                
-                if image is not None:
-                    
-                    pixmap = QG.QPixmap.fromImage( image )
-                    
-                    pixmap = pixmap.scaled(
-                        self._my_audio_placeholder.size(), # placeholder, which is currently visible
-                        QC.Qt.AspectRatioMode.KeepAspectRatio,
-                        QC.Qt.TransformationMode.SmoothTransformation
-                    )
-                    
-                    self._my_audio_image_label.setPixmap( pixmap )
-                    
-                    self._my_audio_placeholder.setVisible( False )
-                    self._my_audio_image_label.setVisible( True )
-                    
-                
-            
+        self._DrawAnyAudioArt()
         
     
     def Pause( self ):
@@ -693,6 +695,7 @@ class QtMediaPlayer( CAC.ApplicationCommandProcessorMixin, QW.QWidget ):
         super().resizeEvent( event )
         
         self._RefitVideo()
+        self._DrawAnyAudioArt()
         
     
     def Seek( self, position_ms, precise = True ):

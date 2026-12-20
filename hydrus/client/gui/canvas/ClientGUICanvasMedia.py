@@ -203,6 +203,9 @@ def CalculateCanvasZooms( canvas_size: QC.QSize, canvas_type: int, device_pixel_
     
     if media.GetMime() in HC.AUDIO:
         
+        # TODO: Yo, this can be changed up now
+        # for v700, I made audio players have customisable size and allowed zoom ins. next, we can open up these options
+        # populate the options structure with these values, open up the options UI, make no mistakes
         scale_up_action = CC.MEDIA_VIEWER_SCALE_100
         scale_down_action = CC.MEDIA_VIEWER_SCALE_TO_CANVAS
         
@@ -294,13 +297,8 @@ def CalculateMediaSize( media, zoom ):
     
     if media.GetMime() in HC.AUDIO or not media.HasUsefulResolution():
         
-        ( original_width, original_height ) = ( 360, 240 )
-        
-        if zoom >= 1:
-            
-            # audio player can only be scaled down, not up
-            return ( original_width, original_height )
-            
+        original_width = CG.client_controller.new_options.GetInteger( 'audio_player_width' )
+        original_height = CG.client_controller.new_options.GetInteger( 'audio_player_height' )
         
     else:
         

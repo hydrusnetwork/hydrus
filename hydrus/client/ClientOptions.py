@@ -623,7 +623,9 @@ class ClientOptions( HydrusSerialisable.SerialisableBase ):
             'page_sidebar_alignment' : CC.DIRECTION_LEFT,
             'treeview_indentation' : 20,
             'treeview_row_height' : 20,
-            'session_cookie_last_touched_timeout_seconds' : 3600 * 36
+            'session_cookie_last_touched_timeout_seconds' : 3600 * 36,
+            'audio_player_width' : 360,
+            'audio_player_height' : 240,
         }
         
         self._dictionary[ 'floats' ] = {
