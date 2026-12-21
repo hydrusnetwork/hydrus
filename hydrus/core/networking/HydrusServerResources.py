@@ -7,7 +7,7 @@ from twisted.internet import reactor, defer
 from twisted.internet.threads import deferToThread
 from twisted.web.server import NOT_DONE_YET
 from twisted.web.resource import Resource
-from twisted.web.static import NoRangeStaticProducer, SingleRangeStaticProducer
+from twisted.web.static import StaticProducer, NoRangeStaticProducer, SingleRangeStaticProducer
 
 from hydrus.core import HydrusConstants as HC
 from hydrus.core import HydrusData
@@ -367,6 +367,9 @@ class HydrusResource( Resource ):
             return
             
         
+        # a HEAD is a GET without a response body. some clients do it for preflight testing and 'hey has this thing changed?' and 'hey has this 3XX moved?'
+        we_are_HEAD = request.IsHEAD()
+        
         if request.requestHeaders.hasHeader( 'Origin' ):
             
             if self._service.SupportsCORS():
@@ -409,7 +412,7 @@ class HydrusResource( Resource ):
             request.addCookie( k, v, **kwargs )
             
         
-        do_finish = True
+        this_method_finishes_the_response = True
         
         if response_context.IsAttachmentDownload():
             
@@ -421,7 +424,7 @@ class HydrusResource( Resource ):
             
         
         max_age = response_context.GetMaxAge()
-
+        
         if max_age is not None:
             
             request.setHeader( 'Expires', time.strftime( '%a, %d %b %Y %H:%M:%S GMT', time.gmtime( time.time() + max_age ) ) )
@@ -441,11 +444,11 @@ class HydrusResource( Resource ):
             
             ( base, filename ) = os.path.split( path )
             
-            fileObject = open( path, 'rb' )
-            
             content_disposition = f'{content_disposition_type}; filename="{filename}"'
             
             request.setHeader( 'Content-Disposition', str( content_disposition ) )
+            
+            producer: StaticProducer | None = None
             
             if len( offset_and_block_size_pairs ) <= 1:
                 
@@ -457,7 +460,12 @@ class HydrusResource( Resource ):
                     
                     request.setHeader( 'Content-Length', str( content_length ) )
                     
-                    producer = NoRangeStaticProducer( request, fileObject )
+                    if not we_are_HEAD:
+                        
+                        fileObject = open( path, 'rb' )
+                        
+                        producer = NoRangeStaticProducer( request, fileObject )
+                        
                     
                 else:
                     
@@ -471,7 +479,12 @@ class HydrusResource( Resource ):
                     request.setHeader( 'Content-Range', 'bytes {}-{}/{}'.format( offset, header_range_end, filesize ) )
                     request.setHeader( 'Content-Length', str( content_length ) )
                     
-                    producer = SingleRangeStaticProducer( request, fileObject, offset, block_size )
+                    if not we_are_HEAD:
+                        
+                        fileObject = open( path, 'rb' )
+                        
+                        producer = SingleRangeStaticProducer( request, fileObject, offset, block_size )
+                        
                     
                 
             else:
@@ -483,9 +496,12 @@ class HydrusResource( Resource ):
                 raise HydrusExceptions.RangeNotSatisfiableException( 'Can only support Single Range requests at the moment!' )
                 
             
-            producer.start()
-            
-            do_finish = False
+            if producer is not None:
+                
+                producer.start()
+                
+                this_method_finishes_the_response = False
+                
             
         elif response_context.HasBody():
             
@@ -507,8 +523,11 @@ class HydrusResource( Resource ):
             request.setHeader( 'Content-Type', content_type )
             request.setHeader( 'Content-Length', str( content_length ) )
             request.setHeader( 'Content-Disposition', content_disposition )
-
-            request.write( body_bytes )
+            
+            if not we_are_HEAD:
+                
+                request.write( body_bytes )
+                
             
         else:
             
@@ -520,10 +539,18 @@ class HydrusResource( Resource ):
                 
             
         
-        self._reportDataUsed( request, content_length )
+        if we_are_HEAD:
+            
+            self._reportDataUsed( request, 0 )
+            
+        else:
+            
+            self._reportDataUsed( request, content_length )
+            
+        
         self._reportRequestUsed( request )
         
-        if do_finish:
+        if this_method_finishes_the_response:
             
             request.finish()
             
@@ -761,13 +788,16 @@ class HydrusResource( Resource ):
                     pass
                     
                 
-                try:
+                if not request.IsHEAD(): # lol, this is actually correct
                     
-                    request.write( failure.getTraceback() )
-                    
-                except Exception as e:
-                    
-                    pass
+                    try:
+                        
+                        request.write( failure.getTraceback() )
+                        
+                    except Exception as e:
+                        
+                        pass
+                        
                     
                 
             
@@ -1019,6 +1049,9 @@ class HydrusResource( Resource ):
         return NOT_DONE_YET
         
     
+    # Note that Resource has a render_HEAD that just returns render_GET. HEAD is GET without body
+    # We could write our own render_HEAD that tried to cut corners, but for now, since genning a GET tends to be low CPU, I do it in the renderResponseContext side
+    
     def render_OPTIONS( self, request: HydrusServerRequest.HydrusRequest ):
         
         self._reportRequestStarted( request )
@@ -1097,7 +1130,16 @@ class HydrusResourceWelcome( HydrusResource ):
 
 class ResponseContext( object ):
     
-    def __init__( self, status_code, mime = HC.APPLICATION_JSON, body = None, path = None, cookies = None, is_attachment = False, max_age = None ):
+    def __init__(
+        self,
+        status_code,
+        mime = HC.APPLICATION_JSON,
+        body: str | bytes | HydrusSerialisable.SerialisableBase | None = None,
+        path: str | None = None,
+        cookies = None,
+        is_attachment = False,
+        max_age = None
+    ):
         
         if body is None:
             
@@ -1146,7 +1188,12 @@ class ResponseContext( object ):
         self._max_age = max_age
         
     
-    def GetBodyBytes( self ):
+    def GetBodyBytes( self ) -> bytes:
+        
+        if self._body_bytes is None:
+            
+            raise Exception( 'Was asked for body content, but none was set!' )
+            
         
         return self._body_bytes
         
@@ -1161,7 +1208,12 @@ class ResponseContext( object ):
         return self._mime
         
     
-    def GetPath( self ):
+    def GetPath( self ) -> str:
+        
+        if self._path is None:
+            
+            raise Exception( 'Was asked for a path, but none was set!' )
+            
         
         return self._path
         

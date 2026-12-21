@@ -15,6 +15,7 @@ class HydrusRequest( Request ):
         self.start_time = HydrusTime.GetNowPrecise()
         self.parsed_request_args = HydrusNetworkVariableHandling.ParsedRequestArguments()
         self.hydrus_response_context = None
+        self.is_hydrus_user_agent: bool = False
         self.hydrus_account = None
         self.client_api_permissions = None
         self.disconnect_callables = []
@@ -41,6 +42,11 @@ class HydrusRequest( Request ):
     def IsGET( self ):
         
         return self.method == b'GET'
+        
+    
+    def IsHEAD( self ):
+        
+        return self.method == b'HEAD'
         
     
     def IsPOST( self ):

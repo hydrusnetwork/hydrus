@@ -9007,6 +9007,199 @@ class TestClientAPI( unittest.TestCase ):
         # failed permission tests
         
     
+    def _test_HEAD( self, connection, set_up_permissions ):
+        
+        # files and thumbs
+        
+        file_id = 1
+        hash = b'\xadm5\x99\xa6\xc4\x89\xa5u\xeb\x19\xc0&\xfa\xce\x97\xa9\xcdey\xe7G(\xb0\xce\x94\xa6\x01\xd22\xf3\xc3'
+        hash_hex = hash.hex()
+        
+        size = 100
+        mime = HC.IMAGE_PNG
+        width = 20
+        height = 20
+        duration_ms = None
+        
+        file_info_manager = ClientMediaManagers.FileInfoManager( file_id, hash, size = size, mime = mime, width = width, height = height, duration_ms = duration_ms )
+        
+        service_keys_to_statuses_to_tags = { CC.DEFAULT_LOCAL_TAG_SERVICE_KEY : { HC.CONTENT_STATUS_CURRENT : [ 'blue_eyes', 'blonde_hair' ], HC.CONTENT_STATUS_PENDING : [ 'bodysuit' ] } }
+        service_keys_to_statuses_to_display_tags =  { CC.DEFAULT_LOCAL_TAG_SERVICE_KEY : { HC.CONTENT_STATUS_CURRENT : [ 'blue eyes', 'blonde hair' ], HC.CONTENT_STATUS_PENDING : [ 'bodysuit', 'clothing' ] } }
+        
+        tags_manager = ClientMediaManagers.TagsManager( service_keys_to_statuses_to_tags, service_keys_to_statuses_to_display_tags )
+        
+        times_manager = ClientMediaManagers.TimesManager()
+        
+        locations_manager = ClientMediaManagers.LocationsManager( { CC.HYDRUS_LOCAL_FILE_STORAGE_SERVICE_KEY, CC.COMBINED_LOCAL_FILE_DOMAINS_SERVICE_KEY, CC.LOCAL_FILE_SERVICE_KEY }, set(), set(), set(), times_manager )
+        ratings_manager = ClientMediaManagers.RatingsManager( {} )
+        notes_manager = ClientMediaManagers.NotesManager( {} )
+        file_viewing_stats_manager = ClientMediaManagers.FileViewingStatsManager.STATICGenerateEmptyManager( times_manager )
+        
+        media_result = ClientMediaResult.MediaResult( file_info_manager, tags_manager, times_manager, locations_manager, ratings_manager, notes_manager, file_viewing_stats_manager )
+        
+        TG.test_controller.SetRead( 'media_result', media_result )
+        TG.test_controller.SetRead( 'media_results_from_ids', ( media_result, ) )
+        
+        path = HydrusStaticDir.GetStaticPath( 'hydrus.png' )
+        
+        file_path = TG.test_controller.client_files_manager.GetFilePath( hash, HC.IMAGE_PNG, check_file_exists = False )
+        
+        HydrusPaths.safe_copy2( path, file_path )
+        
+        path = HydrusStaticDir.GetStaticPath( 'hydrus_small.png' )
+        
+        thumb_path = TG.test_controller.client_files_manager._GenerateExpectedThumbnailPath( hash )
+        
+        HydrusPaths.safe_copy2( path, thumb_path )
+        
+        api_permissions = set_up_permissions[ 'add_urls' ]
+        
+        access_key_hex = api_permissions.GetAccessKey().hex()
+        
+        headers = { 'Hydrus-Client-API-Access-Key' : access_key_hex }
+        
+        # let's fail first
+        
+        path = '/get_files/file?file_id={}'.format( 10 )
+        
+        connection.request( 'HEAD', path, headers = headers )
+        
+        response = connection.getresponse()
+        
+        data = response.read()
+        
+        self.assertEqual( response.status, 403 )
+        
+        self.assertEqual( data, b'' )
+        
+        self.assertEqual( response.headers[ 'Content-Length' ], '182' )
+        
+        # now succeed
+        
+        api_permissions = set_up_permissions[ 'everything' ]
+        
+        access_key_hex = api_permissions.GetAccessKey().hex()
+        
+        headers = { 'Hydrus-Client-API-Access-Key' : access_key_hex }
+        
+        path = '/get_files/file?file_id={}'.format( 1 )
+        
+        connection.request( 'HEAD', path, headers = headers )
+        
+        response = connection.getresponse()
+        
+        data = response.read()
+        
+        self.assertEqual( response.status, 200 )
+        
+        self.assertEqual( data, b'' )
+        
+        self.assertEqual( response.headers[ 'Content-Length' ], '5270' )
+        
+        self.assertIn( 'inline', response.headers[ 'Content-Disposition' ] )
+        
+        # range request
+        
+        path = '/get_files/file?file_id={}'.format( 1 )
+        
+        partial_headers = dict( headers )
+        partial_headers[ 'Range' ] = 'bytes=100-199'
+        
+        connection.request( 'HEAD', path, headers = partial_headers )
+        
+        response = connection.getresponse()
+        
+        data = response.read()
+        
+        self.assertEqual( response.status, 206 )
+        
+        self.assertEqual( data, b'' )
+        
+        self.assertEqual( response.headers[ 'Content-Length' ], '100' )
+        
+        # invalid range request
+        
+        path = '/get_files/file?file_id={}'.format( 1 )
+        
+        partial_headers = dict( headers )
+        partial_headers[ 'Range' ] = 'bytes=200-199'
+        
+        connection.request( 'HEAD', path, headers = partial_headers )
+        
+        response = connection.getresponse()
+        
+        data = response.read()
+        
+        self.assertEqual( response.status, 416 )
+        
+        self.assertEqual( data, b'' )
+        
+        self.assertEqual( response.headers[ 'Content-Length' ], '158' )
+        
+        # multi range request, not currently supported
+        
+        path = '/get_files/file?file_id={}'.format( 1 )
+        
+        partial_headers = dict( headers )
+        partial_headers[ 'Range' ] = 'bytes=100-199,300-399'
+        
+        connection.request( 'HEAD', path, headers = partial_headers )
+        
+        response = connection.getresponse()
+        
+        data = response.read()
+        
+        self.assertEqual( response.headers[ 'Content-Length' ], '174' )
+        
+        self.assertEqual( data, b'' )
+        
+        # now 404
+        
+        hash_404 = os.urandom( 32 )
+        
+        file_info_manager = ClientMediaManagers.FileInfoManager( 123456, hash_404, size = size, mime = mime, width = width, height = height, duration_ms = duration_ms )
+        
+        media_result = ClientMediaResult.MediaResult( file_info_manager, tags_manager, times_manager, locations_manager, ratings_manager, notes_manager, file_viewing_stats_manager )
+        
+        TG.test_controller.SetRead( 'media_result', media_result )
+        TG.test_controller.SetRead( 'media_results_from_ids', ( media_result, ) )
+        
+        #
+        
+        path = '/get_files/file?hash={}'.format( hash_404.hex() )
+        
+        connection.request( 'HEAD', path, headers = headers )
+        
+        response = connection.getresponse()
+        
+        data = response.read()
+        
+        self.assertEqual( response.status, 404 )
+        
+        self.assertEqual( data, b'' )
+        
+        self.assertEqual( response.headers[ 'Content-Length' ], '140' )
+        
+        #
+        
+        path = '/get_services'
+        
+        connection.request( 'HEAD', path, headers = headers )
+        
+        response = connection.getresponse()
+        
+        data = response.read()
+        
+        self.assertEqual( data, b'' )
+        
+        self.assertEqual( response.headers[ 'Content-Length' ], '7505' )
+        
+        #
+        
+        os.unlink( file_path )
+        os.unlink( thumb_path )
+        
+    
     def test_client_api( self ):
         
         host = '127.0.0.1'
@@ -9048,6 +9241,8 @@ class TestClientAPI( unittest.TestCase ):
             
             self._test_cbor( connection, set_up_permissions )
             
+        
+        self._test_HEAD( connection, set_up_permissions )
         
         self._test_search_files_predicate_parsing( connection, set_up_permissions )
         self._test_file_hashes( connection, set_up_permissions )
