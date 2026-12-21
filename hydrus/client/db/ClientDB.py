@@ -1194,12 +1194,20 @@ class DB( HydrusDB.HydrusDB ):
         
         boned_stats = {}
         
-        ( num_total, size_total ) = self._Execute( f'SELECT COUNT( hash_id ), SUM( size ) FROM {current_files_table_name} CROSS JOIN files_info USING ( hash_id );' ).fetchone()
+        ( num_total, size_total, largest_filesize ) = self._Execute( f'SELECT COUNT( hash_id ), SUM( size ), MAX( size ) FROM {current_files_table_name} CROSS JOIN files_info USING ( hash_id );' ).fetchone()
         ( num_inbox, size_inbox ) = self._Execute( f'SELECT COUNT( hash_id ), SUM( size ) FROM {current_files_table_name} CROSS JOIN file_inbox USING ( hash_id ) CROSS JOIN files_info USING ( hash_id );' ).fetchone()
         
         if size_total is None:
             
             size_total = 0
+            
+        
+        if largest_filesize is not None:
+            
+            # I did try selecting from the deleted_files_table_name, but I think this should be more 'the biggest file you have now', whereas the 'earliest timestamp' can reach into deleted files
+            # ?? maybe
+            
+            boned_stats[ 'largest_filesize' ] = largest_filesize
             
         
         if size_inbox is None:
@@ -1294,28 +1302,6 @@ class DB( HydrusDB.HydrusDB ):
         if earliest_import_timestamp_ms > 0:
             
             boned_stats[ 'earliest_import_time' ] = HydrusTime.SecondiseMS( earliest_import_timestamp_ms )
-            
-        
-        if job_status.IsCancelled():
-            
-            return boned_stats
-            
-        
-        largest_filesize = None
-        
-        result = self._Execute( f'SELECT MAX( size ) FROM {current_files_table_name} CROSS JOIN files_info USING ( hash_id );' ).fetchone()
-        
-        if result is not None and result[0] is not None:
-            
-            largest_filesize = result[0]
-            
-        
-        # I did try selecting from the deleted_files_table_name here, but I think this should be more 'the biggest file you have now', whereas the timestamp can reach into deleted files
-        # ?? maybe
-        
-        if largest_filesize is not None:
-            
-            boned_stats[ 'largest_filesize' ] = largest_filesize
             
         
         if job_status.IsCancelled():
