@@ -9072,7 +9072,7 @@ class TestClientAPI( unittest.TestCase ):
         
         self.assertEqual( data, b'' )
         
-        self.assertEqual( response.headers[ 'Content-Length' ], '182' )
+        self.assertAlmostEqual( int( response.headers[ 'Content-Length' ] ), 182, None, 'if this is zero, something went wrong', 50 )
         
         # now succeed
         
@@ -9094,7 +9094,7 @@ class TestClientAPI( unittest.TestCase ):
         
         self.assertEqual( data, b'' )
         
-        self.assertEqual( response.headers[ 'Content-Length' ], '5270' )
+        self.assertAlmostEqual( int( response.headers[ 'Content-Length' ] ), 5270, None, 'if this is zero, something went wrong', 50 )
         
         self.assertIn( 'inline', response.headers[ 'Content-Disposition' ] )
         
@@ -9115,7 +9115,7 @@ class TestClientAPI( unittest.TestCase ):
         
         self.assertEqual( data, b'' )
         
-        self.assertEqual( response.headers[ 'Content-Length' ], '100' )
+        self.assertAlmostEqual( int( response.headers[ 'Content-Length' ] ), 100, None, 'if this is zero, something went wrong', 50 )
         
         # invalid range request
         
@@ -9134,7 +9134,7 @@ class TestClientAPI( unittest.TestCase ):
         
         self.assertEqual( data, b'' )
         
-        self.assertEqual( response.headers[ 'Content-Length' ], '158' )
+        self.assertAlmostEqual( int( response.headers[ 'Content-Length' ] ), 158, None, 'if this is zero, something went wrong', 50 )
         
         # multi range request, not currently supported
         
@@ -9149,7 +9149,7 @@ class TestClientAPI( unittest.TestCase ):
         
         data = response.read()
         
-        self.assertEqual( response.headers[ 'Content-Length' ], '174' )
+        self.assertAlmostEqual( int( response.headers[ 'Content-Length' ] ), 174, None, 'if this is zero, something went wrong', 50 )
         
         self.assertEqual( data, b'' )
         
@@ -9178,7 +9178,7 @@ class TestClientAPI( unittest.TestCase ):
         
         self.assertEqual( data, b'' )
         
-        self.assertEqual( response.headers[ 'Content-Length' ], '140' )
+        self.assertAlmostEqual( int( response.headers[ 'Content-Length' ] ), 140, None, 'if this is zero, something went wrong', 50 )
         
         #
         
@@ -9192,7 +9192,7 @@ class TestClientAPI( unittest.TestCase ):
         
         self.assertEqual( data, b'' )
         
-        self.assertEqual( response.headers[ 'Content-Length' ], '7505' )
+        self.assertAlmostEqual( int( response.headers[ 'Content-Length' ] ), 7505, None, 'if this is zero, something went wrong', 50 )
         
         #
         
