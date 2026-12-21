@@ -4586,6 +4586,7 @@ Arguments (in percent-encoded JSON):
     "size_archive" : 262911007,
     "size_deleted" : 13742290193,
     "earliest_import_time" : 1451408539,
+    "largest_filesize" : 12345678,
     "total_viewtime" : [3280, 41621, 2932, 83021],
     "total_alternate_files" : 265,
     "total_alternate_groups" : 63,

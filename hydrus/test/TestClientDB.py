@@ -1671,6 +1671,7 @@ class TestClientDB( unittest.TestCase ):
         
         expected_result = {
             'earliest_import_time': earliest_import_timestamp,
+            'largest_filesize': 456774,
             'num_archive': 0,
             'num_deleted': 0,
             'num_inbox': 2,
@@ -1697,6 +1698,7 @@ class TestClientDB( unittest.TestCase ):
         
         expected_result = {
             'earliest_import_time': earliest_import_timestamp,
+            'largest_filesize': 456774,
             'num_archive': 0,
             'num_deleted': 0,
             'num_inbox': 1,

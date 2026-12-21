@@ -1301,6 +1301,28 @@ class DB( HydrusDB.HydrusDB ):
             return boned_stats
             
         
+        largest_filesize = None
+        
+        result = self._Execute( f'SELECT MAX( size ) FROM {current_files_table_name} CROSS JOIN files_info USING ( hash_id );' ).fetchone()
+        
+        if result is not None and result[0] is not None:
+            
+            largest_filesize = result[0]
+            
+        
+        # I did try selecting from the deleted_files_table_name here, but I think this should be more 'the biggest file you have now', whereas the timestamp can reach into deleted files
+        # ?? maybe
+        
+        if largest_filesize is not None:
+            
+            boned_stats[ 'largest_filesize' ] = largest_filesize
+            
+        
+        if job_status.IsCancelled():
+            
+            return boned_stats
+            
+        
         #
         
         canvas_types_to_total_viewtimes_ms = { canvas_type : ( views, viewtime_ms ) for ( canvas_type, views, viewtime_ms ) in self._Execute( f'SELECT canvas_type, SUM( views ), SUM( viewtime_ms ) FROM {current_files_table_name} CROSS JOIN file_viewing_stats USING ( hash_id ) GROUP BY canvas_type;' ) }

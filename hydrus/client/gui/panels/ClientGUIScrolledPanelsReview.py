@@ -1651,6 +1651,19 @@ class ReviewHowBonedAmI( ClientGUIScrolledPanels.ReviewPanel ):
                 QP.AddToLayout( panel_vbox, eit_st, CC.FLAGS_CENTER )
                 
             
+            if 'largest_filesize' in boned_stats:
+                
+                panel_vbox.addSpacing( ClientGUIFunctions.ConvertTextToPixelWidth( self, 2 ) )
+                
+                largest_filesize = boned_stats[ 'largest_filesize' ]
+                
+                lf_label = f'Largest file: {HydrusData.ToHumanBytes( largest_filesize )}'
+                
+                lf_st = ClientGUICommon.BetterStaticText( self._files_content_panel, label = lf_label )
+                
+                QP.AddToLayout( panel_vbox, lf_st, CC.FLAGS_CENTER )
+                
+            
         
         panel_vbox.addStretch( 0 )
         
