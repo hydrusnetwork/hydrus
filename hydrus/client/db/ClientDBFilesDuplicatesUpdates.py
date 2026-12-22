@@ -631,7 +631,7 @@ class ClientDBFilesDuplicatesUpdates( ClientDBModule.ClientDBModule ):
                     
                     all_potential_duplicate_id_pairs_and_distances = self.GetPotentialDuplicateIdPairsAndDistances( ClientLocation.LocationContext.STATICCreateSimple( CC.COMBINED_FILE_SERVICE_KEY ) )
                     
-                    washed_rows = [ row for row in all_potential_duplicate_id_pairs_and_distances.IterateRows() if row.smaller_media_id in good_media_ids and row.larger_media_id in good_media_ids ]
+                    washed_rows = [ row for row in all_potential_duplicate_id_pairs_and_distances.IterateRowsWithLock() if row.smaller_media_id in good_media_ids and row.larger_media_id in good_media_ids ]
                     
                 
             

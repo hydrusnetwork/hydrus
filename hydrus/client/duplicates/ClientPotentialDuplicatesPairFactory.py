@@ -382,7 +382,7 @@ class PotentialDuplicatePairFactoryDBMixed( PotentialDuplicatePairFactoryDB ):
         
         self._potential_duplicate_pairs_fragmentary_search.NotifyWorkTimeForAutothrottle( actual_work_period, 0.5 )
         
-        for row in potential_duplicate_media_result_pairs_and_distances.IterateRows():
+        for row in potential_duplicate_media_result_pairs_and_distances.IterateRowsWithLock():
             
             self._fetched_media_result_pairs_and_distances.AppendRow( row )
             
