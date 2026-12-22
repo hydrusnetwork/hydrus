@@ -829,6 +829,7 @@ class ExternalLookupStatusWidget( ClientGUICommon.StaticBox ):
                         
                         open_submenu_template_items = []
                         copy_submenu_template_items = []
+                        download_submenu_template_items = []
                         
                         for url in job_urls:
                             
@@ -848,6 +849,14 @@ class ExternalLookupStatusWidget( ClientGUICommon.StaticBox ):
                                 )
                             )
                             
+                            download_submenu_template_items.append(
+                                ClientGUIMenuButton.MenuTemplateItemCall(
+                                    url,
+                                    'download this url in a downloader page',
+                                    CG.client_controller.gui.ImportURL, url, 'external lookup urls'
+                                )
+                            )
+                            
                         
                         submenu_template_items = [
                             ClientGUIMenuButton.MenuTemplateItemSubmenu(
@@ -857,6 +866,10 @@ class ExternalLookupStatusWidget( ClientGUICommon.StaticBox ):
                             ClientGUIMenuButton.MenuTemplateItemSubmenu(
                                 'copy',
                                 copy_submenu_template_items
+                            ),
+                            ClientGUIMenuButton.MenuTemplateItemSubmenu(
+                                'download',
+                                download_submenu_template_items
                             )
                         ]
                         
