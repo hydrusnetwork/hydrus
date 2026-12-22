@@ -985,6 +985,12 @@ class SidebarImporterMultipleGallery( SidebarImporter ):
             
             self._UpdateImportOptionsSetButtonVisibility()
             
+            if self._highlighted_gallery_import is not None:
+                
+                self._highlighted_gallery_import_panel.SetGalleryImport( None )
+                self._highlighted_gallery_import_panel.SetGalleryImport( self._highlighted_gallery_import )
+                
+            
         
     
     def _GetCogIconMenuTemplateItems( self ) -> list[ ClientGUIMenuButton.MenuTemplateItem ]:
@@ -2102,6 +2108,12 @@ class SidebarImporterMultipleWatcher( SidebarImporter ):
                 
             
             self._UpdateImportOptionsSetButtonVisibility()
+            
+            if self._highlighted_watcher is not None:
+                
+                self._highlighted_watcher_panel.SetWatcher( None )
+                self._highlighted_watcher_panel.SetWatcher( self._highlighted_watcher )
+                
             
         
     
