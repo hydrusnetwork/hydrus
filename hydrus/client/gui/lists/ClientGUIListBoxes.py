@@ -2471,6 +2471,14 @@ class ListBox( QW.QScrollArea ):
         return ClientGUIAsync.AsyncQtUpdater( 'tags list box text info updater', self, loading_callable, work_callable, publish_callable, pre_work_callable = pre_work_callable )
         
     
+    def _InitialiseTagDecoration( self ):
+        
+        self._show_parent_decorators = CG.client_controller.new_options.GetBoolean( 'show_parent_decorators_on_storage_taglists' )
+        self._show_sibling_decorators = CG.client_controller.new_options.GetBoolean( 'show_sibling_decorators_on_storage_taglists' )
+        
+        self._extra_parent_rows_allowed = CG.client_controller.new_options.GetBoolean( 'expand_parents_on_storage_taglists' )
+        
+    
     def _LogicalIndexIsSelected( self, logical_index: int ):
         
         try:
@@ -3288,10 +3296,7 @@ class ListBoxTags( ListBox ):
         
         if terms_may_have_sibling_or_parent_info:
             
-            self._show_parent_decorators = CG.client_controller.new_options.GetBoolean( 'show_parent_decorators_on_storage_taglists' )
-            self._show_sibling_decorators = CG.client_controller.new_options.GetBoolean( 'show_sibling_decorators_on_storage_taglists' )
-            
-            self._extra_parent_rows_allowed = CG.client_controller.new_options.GetBoolean( 'expand_parents_on_storage_taglists' )
+            self._InitialiseTagDecoration()
             
         
         self._page_key = None # placeholder. if a subclass sets this, it changes menu behaviour to allow 'select this tag' menu pubsubs
@@ -4696,6 +4701,7 @@ class ListBoxTagsFilter( ListBoxTags ):
         self.AddTagSlices( tag_slices )
         
     
+
 class ListBoxTagsDisplayCapable( ListBoxTags ):
     
     tagsChanged = QC.Signal( list )

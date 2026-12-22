@@ -27,6 +27,10 @@ class TagEditingPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         self._show_parent_decorators_on_storage_taglists = QW.QCheckBox( self._tag_services_panel )
         self._show_sibling_decorators_on_storage_taglists = QW.QCheckBox( self._tag_services_panel )
         
+        self._expand_parents_on_suggestion_taglists = QW.QCheckBox( self._tag_services_panel )
+        self._show_parent_decorators_on_suggestion_taglists = QW.QCheckBox( self._tag_services_panel )
+        self._show_sibling_decorators_on_suggestion_taglists = QW.QCheckBox( self._tag_services_panel )
+        
         self._num_recent_petition_reasons = ClientGUICommon.BetterSpinBox( self._tag_services_panel, initial = 5, min = 0, max = 100 )
         tt = 'In manage tags, tag siblings, and tag parents, you may be asked to provide a reason with a petition you make to a hydrus repository. There are some fixed reasons, but the dialog can also remember what you recently typed. This controls how many recent reasons it will remember.'
         self._num_recent_petition_reasons.setToolTip( ClientGUIFunctions.WrapToolTip( tt ) )
@@ -71,23 +75,32 @@ class TagEditingPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         self._ac_write_list_height_num_chars.setValue( self._new_options.GetInteger( 'ac_write_list_height_num_chars' ) )
         
-        self._expand_parents_on_storage_taglists.setChecked( self._new_options.GetBoolean( 'expand_parents_on_storage_taglists' ) )
-        self._expand_parents_on_storage_taglists.setToolTip( ClientGUIFunctions.WrapToolTip( 'This affects taglists in places like the manage tags dialog, where you edit tags as they actually are, and implied parents hang below tags.' ) )
-        
         self._skip_yesno_on_write_autocomplete_multiline_paste.setChecked( self._new_options.GetBoolean( 'skip_yesno_on_write_autocomplete_multiline_paste' ) )
         self._skip_yesno_on_write_autocomplete_multiline_paste.setToolTip( ClientGUIFunctions.WrapToolTip( 'If you paste multiline content into the text box of an edit autocomplete that has a paste button, it will ask you if you want to add what you pasted as separate tags. Check this to skip that yes/no test and just do it every time.' ) )
-        
-        self._expand_parents_on_storage_autocomplete_taglists.setChecked( self._new_options.GetBoolean( 'expand_parents_on_storage_autocomplete_taglists' ) )
-        self._expand_parents_on_storage_autocomplete_taglists.setToolTip( ClientGUIFunctions.WrapToolTip( 'This affects the autocomplete results taglist.' ) )
         
         self._show_parent_decorators_on_storage_taglists.setChecked( self._new_options.GetBoolean( 'show_parent_decorators_on_storage_taglists' ) )
         self._show_parent_decorators_on_storage_taglists.setToolTip( ClientGUIFunctions.WrapToolTip( 'This affects taglists in places like the manage tags dialog, where you edit tags as they actually are, and implied parents either hang below tags or summarise in a suffix.' ) )
         
-        self._show_parent_decorators_on_storage_autocomplete_taglists.setChecked( self._new_options.GetBoolean( 'show_parent_decorators_on_storage_autocomplete_taglists' ) )
-        self._show_parent_decorators_on_storage_autocomplete_taglists.setToolTip( ClientGUIFunctions.WrapToolTip( 'This affects the autocomplete results taglist.' ) )
+        self._expand_parents_on_storage_taglists.setChecked( self._new_options.GetBoolean( 'expand_parents_on_storage_taglists' ) )
+        self._expand_parents_on_storage_taglists.setToolTip( ClientGUIFunctions.WrapToolTip( 'This affects taglists in places like the manage tags dialog, where you edit tags as they actually are, and implied parents hang below tags.' ) )
         
         self._show_sibling_decorators_on_storage_taglists.setChecked( self._new_options.GetBoolean( 'show_sibling_decorators_on_storage_taglists' ) )
         self._show_sibling_decorators_on_storage_taglists.setToolTip( ClientGUIFunctions.WrapToolTip( 'This affects taglists in places like the manage tags dialog, where you edit tags as they actually are, and siblings summarise in a suffix.' ) )
+        
+        self._show_parent_decorators_on_suggestion_taglists.setChecked( self._new_options.GetBoolean( 'show_parent_decorators_on_suggestion_taglists' ) )
+        self._show_parent_decorators_on_suggestion_taglists.setToolTip( ClientGUIFunctions.WrapToolTip( 'This affects taglists in the manage tags dialog that suggest tags to use, like "recent tags".' ) )
+        
+        self._expand_parents_on_suggestion_taglists.setChecked( self._new_options.GetBoolean( 'expand_parents_on_suggestion_taglists' ) )
+        self._expand_parents_on_suggestion_taglists.setToolTip( ClientGUIFunctions.WrapToolTip( 'This affects taglists in the manage tags dialog that suggest tags to use, like "recent tags".' ) )
+        
+        self._show_sibling_decorators_on_suggestion_taglists.setChecked( self._new_options.GetBoolean( 'show_sibling_decorators_on_suggestion_taglists' ) )
+        self._show_sibling_decorators_on_suggestion_taglists.setToolTip( ClientGUIFunctions.WrapToolTip( 'This affects taglists in the manage tags dialog that suggest tags to use, like "recent tags".' ) )
+        
+        self._show_parent_decorators_on_storage_autocomplete_taglists.setChecked( self._new_options.GetBoolean( 'show_parent_decorators_on_storage_autocomplete_taglists' ) )
+        self._show_parent_decorators_on_storage_autocomplete_taglists.setToolTip( ClientGUIFunctions.WrapToolTip( 'This affects the autocomplete results taglist.' ) )
+        
+        self._expand_parents_on_storage_autocomplete_taglists.setChecked( self._new_options.GetBoolean( 'expand_parents_on_storage_autocomplete_taglists' ) )
+        self._expand_parents_on_storage_autocomplete_taglists.setToolTip( ClientGUIFunctions.WrapToolTip( 'This affects the autocomplete results taglist.' ) )
         
         self._show_sibling_decorators_on_storage_autocomplete_taglists.setChecked( self._new_options.GetBoolean( 'show_sibling_decorators_on_storage_autocomplete_taglists' ) )
         self._show_sibling_decorators_on_storage_autocomplete_taglists.setToolTip( ClientGUIFunctions.WrapToolTip( 'This affects the autocomplete results taglist.' ) )
@@ -103,6 +116,9 @@ class TagEditingPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         rows.append( ( 'Show parent info by default on edit/write taglists: ', self._show_parent_decorators_on_storage_taglists ) )
         rows.append( ( 'Show parents expanded by default on edit/write taglists: ', self._expand_parents_on_storage_taglists ) )
         rows.append( ( 'Show sibling info by default on edit/write taglists: ', self._show_sibling_decorators_on_storage_taglists ) )
+        rows.append( ( 'Show parent info by default on suggestion taglists: ', self._show_parent_decorators_on_suggestion_taglists ) )
+        rows.append( ( 'Show parents expanded by default on suggestion taglists: ', self._expand_parents_on_suggestion_taglists ) )
+        rows.append( ( 'Show sibling info by default on suggestion taglists: ', self._show_sibling_decorators_on_suggestion_taglists ) )
         
         gridbox = ClientGUICommon.WrapInGrid( self._tag_services_panel, rows )
         
@@ -164,10 +180,15 @@ class TagEditingPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         self._new_options.SetBoolean( 'skip_yesno_on_write_autocomplete_multiline_paste', self._skip_yesno_on_write_autocomplete_multiline_paste.isChecked() )
         
         self._new_options.SetBoolean( 'show_parent_decorators_on_storage_taglists', self._show_parent_decorators_on_storage_taglists.isChecked() )
-        self._new_options.SetBoolean( 'show_parent_decorators_on_storage_autocomplete_taglists', self._show_parent_decorators_on_storage_autocomplete_taglists.isChecked() )
         self._new_options.SetBoolean( 'expand_parents_on_storage_taglists', self._expand_parents_on_storage_taglists.isChecked() )
-        self._new_options.SetBoolean( 'expand_parents_on_storage_autocomplete_taglists', self._expand_parents_on_storage_autocomplete_taglists.isChecked() )
         self._new_options.SetBoolean( 'show_sibling_decorators_on_storage_taglists', self._show_sibling_decorators_on_storage_taglists.isChecked() )
+        
+        self._new_options.SetBoolean( 'show_parent_decorators_on_suggestion_taglists', self._show_parent_decorators_on_suggestion_taglists.isChecked() )
+        self._new_options.SetBoolean( 'expand_parents_on_suggestion_taglists', self._expand_parents_on_suggestion_taglists.isChecked() )
+        self._new_options.SetBoolean( 'show_sibling_decorators_on_suggestion_taglists', self._show_sibling_decorators_on_suggestion_taglists.isChecked() )
+        
+        self._new_options.SetBoolean( 'show_parent_decorators_on_storage_autocomplete_taglists', self._show_parent_decorators_on_storage_autocomplete_taglists.isChecked() )
+        self._new_options.SetBoolean( 'expand_parents_on_storage_autocomplete_taglists', self._expand_parents_on_storage_autocomplete_taglists.isChecked() )
         self._new_options.SetBoolean( 'show_sibling_decorators_on_storage_autocomplete_taglists', self._show_sibling_decorators_on_storage_autocomplete_taglists.isChecked() )
         
         self._new_options.SetBoolean( 'save_default_tag_service_tab_on_change', self._save_default_tag_service_tab_on_change.isChecked() )

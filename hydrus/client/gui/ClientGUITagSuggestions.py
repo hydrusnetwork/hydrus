@@ -129,6 +129,14 @@ class ListBoxTagsSuggestionsFavourites( ClientGUIListBoxes.ListBoxTagsStrings ):
         return False
         
     
+    def _InitialiseTagDecoration( self ):
+        
+        self._show_parent_decorators = CG.client_controller.new_options.GetBoolean( 'show_parent_decorators_on_suggestion_taglists' )
+        self._show_sibling_decorators = CG.client_controller.new_options.GetBoolean( 'show_sibling_decorators_on_suggestion_taglists' )
+        
+        self._extra_parent_rows_allowed = CG.client_controller.new_options.GetBoolean( 'expand_parents_on_suggestion_taglists' )
+        
+    
     def _Sort( self ):
         
         self._RegenTermsToIndices()
@@ -183,6 +191,14 @@ class ListBoxTagsSuggestionsRelated( ClientGUIListBoxes.ListBoxTagsPredicates ):
         predicate = predicate.GetCountlessCopy()
         
         return ClientGUIListBoxesData.ListBoxItemPredicate( predicate )
+        
+    
+    def _InitialiseTagDecoration( self ):
+        
+        self._show_parent_decorators = CG.client_controller.new_options.GetBoolean( 'show_parent_decorators_on_suggestion_taglists' )
+        self._show_sibling_decorators = CG.client_controller.new_options.GetBoolean( 'show_sibling_decorators_on_suggestion_taglists' )
+        
+        self._extra_parent_rows_allowed = CG.client_controller.new_options.GetBoolean( 'expand_parents_on_suggestion_taglists' )
         
     
     def _Sort( self ):
@@ -258,6 +274,7 @@ class MostUsedTagsPanel( QW.QWidget ):
         self._favourite_tags.TakeFocusForUser()
         
     
+
 class RecentTagsPanel( QW.QWidget ):
     
     mouseActivationOccurred = QC.Signal()
