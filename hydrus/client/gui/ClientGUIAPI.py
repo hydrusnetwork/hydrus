@@ -88,7 +88,9 @@ class EditAPIPermissionsPanel( ClientGUIScrolledPanels.EditPanel ):
         
         self._permits_everything = QW.QCheckBox( self._permissions_panel )
         
-        self._basic_permissions = ClientGUICommon.BetterCheckBoxList( self._permissions_panel )
+        self._specific_permissions_box = ClientGUICommon.StaticBox( self, 'specific permissions' )
+        
+        self._basic_permissions = ClientGUICommon.BetterCheckBoxList( self._specific_permissions_box )
         
         for permission in ClientAPI.ALLOWED_PERMISSIONS:
             
@@ -104,7 +106,7 @@ class EditAPIPermissionsPanel( ClientGUIScrolledPanels.EditPanel ):
         message += '\n' * 2
         message += 'If you want to allow all tags, just leave it as is, permitting everything. If you want to limit it to just one tag, such as "do waifu2x on this", set up a whitelist with only that tag allowed.'
         
-        self._search_tag_filter = ClientGUITagFilter.TagFilterButton( self._permissions_panel, message, search_tag_filter, label_prefix = 'permitted tags: ' )
+        self._search_tag_filter = ClientGUITagFilter.TagFilterButton( self._specific_permissions_box, message, search_tag_filter, label_prefix = 'permitted tags: ' )
         
         #
         
@@ -132,9 +134,20 @@ class EditAPIPermissionsPanel( ClientGUIScrolledPanels.EditPanel ):
         
         gridbox = ClientGUICommon.WrapInGrid( self, rows )
         
-        self._permissions_panel.Add( ClientGUICommon.WrapInText( self._permits_everything, self._permissions_panel, 'permits everything: ' ), CC.FLAGS_EXPAND_PERPENDICULAR )
-        self._permissions_panel.Add( self._basic_permissions, CC.FLAGS_EXPAND_BOTH_WAYS )
-        self._permissions_panel.Add( ClientGUICommon.WrapInText( self._search_tag_filter, self._permissions_panel, 'tag search permissions: ' ), CC.FLAGS_EXPAND_PERPENDICULAR )
+        self._specific_permissions_box.Add( self._basic_permissions, CC.FLAGS_EXPAND_BOTH_WAYS )
+        self._specific_permissions_box.Add( ClientGUICommon.WrapInText( self._search_tag_filter, self._permissions_panel, 'tag search permissions: ' ), CC.FLAGS_EXPAND_PERPENDICULAR )
+        
+        permit_everything_hbox = QP.HBoxLayout()
+        
+        st = ClientGUICommon.BetterStaticText( self, 'permits everything: ' )
+        
+        permit_everything_hbox.addStretch( 0 )
+        QP.AddToLayout( permit_everything_hbox, st, CC.FLAGS_CENTER )
+        QP.AddToLayout( permit_everything_hbox, self._permits_everything, CC.FLAGS_CENTER )
+        permit_everything_hbox.addStretch( 0 )
+        
+        self._permissions_panel.Add( permit_everything_hbox, CC.FLAGS_EXPAND_PERPENDICULAR )
+        self._permissions_panel.Add( self._specific_permissions_box, CC.FLAGS_EXPAND_BOTH_WAYS )
         
         vbox = QP.VBoxLayout()
         
@@ -203,13 +216,11 @@ class EditAPIPermissionsPanel( ClientGUIScrolledPanels.EditPanel ):
         
         if self._permits_everything.isChecked():
             
-            self._basic_permissions.setEnabled( False )
-            self._search_tag_filter.setEnabled( False )
+            self._specific_permissions_box.setVisible( False )
             
         else:
             
-            self._basic_permissions.setEnabled( True )
-            self._search_tag_filter.setEnabled( True )
+            self._specific_permissions_box.setVisible( True )
             
             can_search = ClientAPI.CLIENT_API_PERMISSION_SEARCH_FILES in self._basic_permissions.GetValue()
             
