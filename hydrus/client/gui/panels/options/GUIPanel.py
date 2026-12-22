@@ -1,7 +1,5 @@
 from qtpy import QtWidgets as QW
 
-from hydrus.core import HydrusConstants as HC
-
 from hydrus.client import ClientConstants as CC
 from hydrus.client import ClientGlobals as CG
 from hydrus.client.gui import ClientGUIFunctions
