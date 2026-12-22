@@ -1993,7 +1993,7 @@ class CanvasPanel( Canvas ):
     
     def SetMedia( self, media, start_paused = None ):
         
-        if HC.options[ 'hide_preview' ] or self._is_splitter_hidden or ( media is not None and not self.isVisible() ):
+        if CG.client_controller.new_options.GetBoolean( 'hide_preview_panel' ) or self._is_splitter_hidden or ( media is not None and not self.isVisible() ):
             
             return
             
@@ -4025,7 +4025,7 @@ class CanvasMediaListFilterArchiveDelete( CanvasMediaList ):
                 
                 self._current_media = self._media_list.GetFirst() # so the pubsub on close is better
                 
-                if HC.options[ 'remove_filtered_files' ]:
+                if CG.client_controller.new_options.GetBoolean( 'remove_filtered_files_from_view' ):
                     
                     kept_hashes = [ m.GetHash() for m in kept ]
                     deleted_hashes = [ m.GetHash() for m in deleted ]

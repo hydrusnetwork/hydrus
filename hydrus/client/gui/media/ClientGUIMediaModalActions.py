@@ -1626,7 +1626,7 @@ def UndeleteMedia( win, media ):
             
             ( undelete_service, ) = undeletable_services
             
-            if HC.options[ 'confirm_trash' ]:
+            if CG.client_controller.new_options.GetBoolean( 'confirm_trashing_files' ):
                 
                 result = ClientGUIDialogsQuick.GetYesNo( win, 'Undelete this file back to {}?'.format( undelete_service.GetName() ) )
                 

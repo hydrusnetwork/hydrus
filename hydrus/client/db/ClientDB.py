@@ -7230,6 +7230,47 @@ class DB( HydrusDB.HydrusDB ):
                 
             
         
+        if version == 699:
+            
+            try:
+                
+                result = self._Execute( 'SELECT options FROM options;' ).fetchone()
+                
+                ( options, ) = result
+                
+                from hydrus.client import ClientOptions
+                
+                new_options: ClientOptions.ClientOptions = self.modules_serialisable.GetJSONDump( HydrusSerialisable.SERIALISABLE_TYPE_CLIENT_OPTIONS )
+                
+                for ( old_bool_name, new_bool_name ) in [
+                    ( 'idle_normal', 'permit_idle_mode' ),
+                    ( 'remove_trashed_files', 'remove_trashed_files_from_view' ),
+                    ( 'remove_filtered_files', 'remove_filtered_files_from_view' ),
+                    ( 'confirm_trash', 'confirm_trashing_files' ),
+                    ( 'confirm_archive', 'confirm_archiving_files' ),
+                    ( 'delete_to_recycle_bin', 'physically_delete_files_to_recycle_bin' ),
+                    ( 'hide_preview', 'hide_preview_panel' ),
+                    ( 'confirm_client_exit', 'confirm_client_exit' ),
+                ]:
+                    
+                    if old_bool_name in options:
+                        
+                        new_options.SetBoolean( new_bool_name, options[ old_bool_name ] )
+                        
+                    
+                
+                self.modules_serialisable.SetJSONDump( new_options )
+                
+            except Exception as e:
+                
+                HydrusData.PrintException( e )
+                
+                message = 'Trying to migrate some options values failed! Some of your options will have reset to default values. Please let hydrus dev know!'
+                
+                self.pub_initial_message( message )
+                
+            
+        
         #
         
         self._controller.frame_splash_status.SetTitleText( 'updated db to v{}'.format( HydrusNumbers.ToHumanInt( version + 1 ) ) )

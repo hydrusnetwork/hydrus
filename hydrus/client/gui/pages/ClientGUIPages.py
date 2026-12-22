@@ -1016,7 +1016,7 @@ class Page( QW.QWidget ):
             self._management_preview_split.setSizes( [ vpos, total_sum - vpos ] )
             
         
-        if HC.options[ 'hide_preview' ]:
+        if CG.client_controller.new_options.GetBoolean( 'hide_preview_panel' ):
             
             CG.client_controller.CallAfterQtSafe( self, QP.Unsplit, self._management_preview_split, self._preview_panel )
             

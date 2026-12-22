@@ -9357,7 +9357,7 @@ The password is cleartext here but obscured in the entry dialog. Enter a blank p
             
             reasons_and_pages = self._notebook.GetAbleToCloseData( for_session_close = True )
             
-            if HC.options[ 'confirm_client_exit' ] or len( reasons_and_pages ) > 0:
+            if CG.client_controller.new_options.GetBoolean( 'confirm_client_exit' ) or len( reasons_and_pages ) > 0:
                 
                 if restart:
                     

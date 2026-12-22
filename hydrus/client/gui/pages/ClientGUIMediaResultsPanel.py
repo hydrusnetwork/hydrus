@@ -162,7 +162,7 @@ class MediaResultsPanel( CAC.ApplicationCommandProcessorMixin, ClientMediaList.M
         
         if len( hashes ) > 0:
             
-            if HC.options[ 'confirm_archive' ]:
+            if CG.client_controller.new_options.GetBoolean( 'confirm_archiving_files' ):
                 
                 if len( hashes ) > 1:
                     
@@ -829,7 +829,7 @@ class MediaResultsPanel( CAC.ApplicationCommandProcessorMixin, ClientMediaList.M
         
         if len( hashes ) > 0:
             
-            if HC.options[ 'confirm_archive' ]:
+            if CG.client_controller.new_options.GetBoolean( 'confirm_archiving_files' ):
                 
                 if len( hashes ) > 1:
                     

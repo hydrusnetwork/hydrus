@@ -787,9 +787,9 @@ class Controller( HydrusController.HydrusController ):
             return False
             
         
-        idle_normal = self.options[ 'idle_normal' ]
+        permit_idle_mode = self.new_options.GetBoolean( 'permit_idle_mode' )
         
-        if idle_normal:
+        if permit_idle_mode:
             
             currently_idle = True
             

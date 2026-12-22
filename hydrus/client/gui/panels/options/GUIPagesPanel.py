@@ -20,7 +20,7 @@ class GUIPagesPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         self._controls_panel = ClientGUICommon.StaticBox( self, 'preview window' )
         
-        self._hide_preview = QW.QCheckBox( self._controls_panel )
+        self._hide_preview_panel = QW.QCheckBox( self._controls_panel )
         
         #
         
@@ -179,7 +179,7 @@ class GUIPagesPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         self._set_search_focus_on_page_change.setChecked( self._new_options.GetBoolean( 'set_search_focus_on_page_change' ) )
         
-        self._hide_preview.setChecked( HC.options[ 'hide_preview' ] )
+        self._hide_preview_panel.setChecked( self._new_options.GetBoolean( 'hide_preview_panel' ) )
         
         #
         
@@ -259,7 +259,7 @@ class GUIPagesPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         rows = []
         
-        rows.append( ( 'Hide the bottom-left preview window: ', self._hide_preview ) )
+        rows.append( ( 'Hide the bottom-left preview window: ', self._hide_preview_panel ) )
         gridbox = ClientGUICommon.WrapInGrid( self._controls_panel, rows )
         
         self._controls_panel.Add( gridbox, CC.FLAGS_EXPAND_SIZER_BOTH_WAYS )
@@ -326,6 +326,6 @@ class GUIPagesPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         self._new_options.SetNoneableInteger( 'treeview_alignment', self._treeview_alignment.GetValue() )
         self._new_options.SetBoolean( 'treeview_hides_tabs', self._treeview_hides_tabs.isChecked() )
         
-        HC.options[ 'hide_preview' ] = self._hide_preview.isChecked()
+        self._new_options.SetBoolean( 'hide_preview_panel', self._hide_preview_panel.isChecked() )
         
     

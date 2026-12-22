@@ -26,8 +26,8 @@ class MaintenanceAndProcessingPanel( ClientGUIOptionsPanelBase.OptionsPagePanel 
         
         self._idle_panel = ClientGUICommon.StaticBox( self._jobs_panel, 'idle', can_expand = True, start_expanded = False )
         
-        self._idle_normal = QW.QCheckBox( self._idle_panel )
-        self._idle_normal.clicked.connect( self._EnableDisableIdleNormal )
+        self._permit_idle_mode = QW.QCheckBox( self._idle_panel )
+        self._permit_idle_mode.clicked.connect( self._EnableDisableIdleModeSettings )
         
         self._idle_period = ClientGUICommon.NoneableSpinCtrl( self._idle_panel, 30, min = 1, max = 1000, multiplier = 60, unit = 'minutes', none_phrase = 'ignore normal browsing' )
         self._idle_mouse_period = ClientGUICommon.NoneableSpinCtrl( self._idle_panel, 10, min = 1, max = 1000, multiplier = 60, unit = 'minutes', none_phrase = 'ignore mouse movements' )
@@ -198,7 +198,7 @@ class MaintenanceAndProcessingPanel( ClientGUIOptionsPanelBase.OptionsPagePanel 
         
         #
         
-        self._idle_normal.setChecked( HC.options[ 'idle_normal' ] )
+        self._permit_idle_mode.setChecked( self._new_options.GetBoolean( 'permit_idle_mode' ) )
         self._idle_period.SetValue( HC.options['idle_period'] )
         self._idle_mouse_period.SetValue( HC.options['idle_mouse_period'] )
         self._idle_mode_client_api_timeout.SetValue( self._new_options.GetNoneableInteger( 'idle_mode_client_api_timeout' ) )
@@ -273,7 +273,7 @@ class MaintenanceAndProcessingPanel( ClientGUIOptionsPanelBase.OptionsPagePanel 
         
         rows = []
         
-        rows.append( ( 'Run maintenance jobs when the client is idle and the system is not otherwise busy: ', self._idle_normal ) )
+        rows.append( ( 'Allow "idle mode" for harder maintenance work: ', self._permit_idle_mode ) )
         rows.append( ( 'Permit idle mode if no general browsing activity has occurred in the past: ', self._idle_period ) )
         rows.append( ( 'Permit idle mode if your mouse cursor has not been moved in the past: ', self._idle_mouse_period ) )
         rows.append( ( 'Permit idle mode if no Client API requests in the past: ', self._idle_mode_client_api_timeout ) )
@@ -455,7 +455,7 @@ class MaintenanceAndProcessingPanel( ClientGUIOptionsPanelBase.OptionsPagePanel 
         
         self.setLayout( vbox )
         
-        self._EnableDisableIdleNormal()
+        self._EnableDisableIdleModeSettings()
         
         self._system_busy_cpu_count.valueChanged.connect( self._EnableDisableCPUPercent )
         
@@ -467,9 +467,9 @@ class MaintenanceAndProcessingPanel( ClientGUIOptionsPanelBase.OptionsPagePanel 
         self._system_busy_cpu_percent.setEnabled( enabled )
         
     
-    def _EnableDisableIdleNormal( self ):
+    def _EnableDisableIdleModeSettings( self ):
         
-        enabled = self._idle_normal.isChecked()
+        enabled = self._permit_idle_mode.isChecked()
         
         self._idle_period.setEnabled( enabled )
         self._idle_mouse_period.setEnabled( enabled )
@@ -481,7 +481,7 @@ class MaintenanceAndProcessingPanel( ClientGUIOptionsPanelBase.OptionsPagePanel 
     
     def UpdateOptions( self ):
         
-        HC.options[ 'idle_normal' ] = self._idle_normal.isChecked()
+        self._new_options.SetBoolean( 'permit_idle_mode', self._permit_idle_mode.isChecked() )
         
         HC.options[ 'idle_period' ] = self._idle_period.GetValue()
         HC.options[ 'idle_mouse_period' ] = self._idle_mouse_period.GetValue()

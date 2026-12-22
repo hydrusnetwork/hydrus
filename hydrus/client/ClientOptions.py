@@ -394,6 +394,14 @@ class ClientOptions( HydrusSerialisable.SerialisableBase ):
             'test_session_exit_signal' : False,
             'curl_cffi_strip_hydrus_user_agent' : True, # Move these two guys to per-domain settings too, can be just the one bool then
             'curl_cffi_strip_hydrus_user_agent_only_if_global' : False,
+            'permit_idle_mode' : True,
+            'remove_trashed_files_from_view' : False,
+            'remove_filtered_files_from_view' : False,
+            'confirm_trashing_files' : True,
+            'confirm_archiving_files' : True,
+            'physically_delete_files_to_recycle_bin' : True,
+            'hide_preview_panel' : False,
+            'confirm_client_exit' : False,
         }
         
         #

@@ -841,7 +841,7 @@ class MediaList( object ):
                         
                         moved_from_this_domain_to_another = action == HC.CONTENT_UPDATE_DELETE_FROM_SOURCE_AFTER_MIGRATE and service_key in self._location_context.current_service_keys
                         
-                        user_says_remove_and_possibly_trashed_from_non_trash_local_view = HC.options[ 'remove_trashed_files' ] and possibly_trashed and not we_are_looking_at_trash
+                        user_says_remove_and_possibly_trashed_from_non_trash_local_view = CG.client_controller.new_options.GetBoolean( 'remove_trashed_files_from_view' ) and possibly_trashed and not we_are_looking_at_trash
                         
                         user_says_remove_and_moved_from_this_local_file_domain = CG.client_controller.new_options.GetBoolean( 'remove_local_domain_moved_files' ) and moved_from_this_domain_to_another
                         

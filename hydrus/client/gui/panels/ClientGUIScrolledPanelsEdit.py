@@ -525,7 +525,7 @@ class EditDeleteFilesPanel( ClientGUIScrolledPanels.EditPanel ):
         
         unnatural_spicy_physical_delete = possibilities_involve_spicy_physical_delete and not we_are_advanced_delete_dialog
         
-        if self._num_actionable_local_file_service_domains == 1 and not unnatural_spicy_physical_delete and not HC.options[ 'confirm_trash' ]:
+        if self._num_actionable_local_file_service_domains == 1 and not unnatural_spicy_physical_delete and not CG.client_controller.new_options.GetBoolean( 'confirm_trashing_files' ):
             
             # this dialog will never show
             self._question_is_already_resolved = True

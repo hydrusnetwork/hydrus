@@ -25,14 +25,14 @@ class FilesAndTrashPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         self._prefix_hash_when_copying = QW.QCheckBox( self )
         self._prefix_hash_when_copying.setToolTip( ClientGUIFunctions.WrapToolTip( 'If you often paste hashes into boorus, check this to automatically prefix with the type, like "md5:2496dabcbd69e3c56a5d8caabb7acde5".' ) )
         
-        self._delete_to_recycle_bin = QW.QCheckBox( self )
+        self._physically_delete_files_to_recycle_bin = QW.QCheckBox( self )
         
         self._ms_to_wait_between_physical_file_deletes = ClientGUITime.TimeDeltaWidget( self, min = 0.02, days = False, hours = False, minutes = False, seconds = True, milliseconds = True )
         tt = 'Deleting a file from a hard disk can be resource expensive, so when files leave the trash, the actual physical file delete happens later, in the background. The operation is spread out so as not to give you lag spikes.'
         self._ms_to_wait_between_physical_file_deletes.setToolTip( ClientGUIFunctions.WrapToolTip( tt ) )
         
-        self._confirm_trash = QW.QCheckBox( self )
-        self._confirm_archive = QW.QCheckBox( self )
+        self._confirm_trashing_files = QW.QCheckBox( self )
+        self._confirm_archiving_files = QW.QCheckBox( self )
         
         self._confirm_multiple_local_file_services_copy = QW.QCheckBox( self )
         self._confirm_multiple_local_file_services_move = QW.QCheckBox( self )
@@ -45,11 +45,11 @@ class FilesAndTrashPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         tt = 'When you finish archive/delete filtering, if you have multiple choices for deletion domain, the final confirmation panel will not enable its buttons for a second or so, just to catch you from spamming enter through it too quickly. Disable this if you find it more annoying than helpful.'
         self._archive_delete_commit_panel_delays_multiple_delete_choices.setToolTip( ClientGUIFunctions.WrapToolTip( tt ) )
         
-        self._remove_filtered_files = QW.QCheckBox( self )
-        self._remove_filtered_files.setToolTip( ClientGUIFunctions.WrapToolTip( 'This will remove all archived/deleted files from the source thumbnail page when you commit your archive/delete filter run.' ) )
+        self._remove_filtered_files_from_view = QW.QCheckBox( self )
+        self._remove_filtered_files_from_view.setToolTip( ClientGUIFunctions.WrapToolTip( 'This will remove all archived/deleted files from the source thumbnail page when you commit your archive/delete filter run.' ) )
         
         self._remove_filtered_files_even_when_skipped = QW.QCheckBox( self )
-        self._remove_trashed_files = QW.QCheckBox( self )
+        self._remove_trashed_files_from_view = QW.QCheckBox( self )
         self._remove_local_domain_moved_files = QW.QCheckBox( self )
         
         # TODO: replace these with a new(?) noneabletimedelta and noneablebytesguy
@@ -102,15 +102,15 @@ class FilesAndTrashPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         self._prefix_hash_when_copying.setChecked( self._new_options.GetBoolean( 'prefix_hash_when_copying' ) )
         
-        self._delete_to_recycle_bin.setChecked( HC.options[ 'delete_to_recycle_bin' ] )
+        self._physically_delete_files_to_recycle_bin.setChecked( self._new_options.GetBoolean( 'physically_delete_files_to_recycle_bin' ) )
         
         self._ms_to_wait_between_physical_file_deletes.SetValue( HydrusTime.SecondiseMSFloat( self._new_options.GetInteger( 'ms_to_wait_between_physical_file_deletes' ) ) )
         
-        self._confirm_trash.setChecked( HC.options[ 'confirm_trash' ] )
-        tt = 'If there is only one place to delete the file from, you will get no delete dialog--it will just be deleted immediately. Applies the same way to undelete.'
-        self._confirm_trash.setToolTip( ClientGUIFunctions.WrapToolTip( tt ) )
+        self._confirm_trashing_files.setChecked( self._new_options.GetBoolean( 'confirm_trashing_files' ) )
+        tt = 'With this checked, if there is only one local file service to delete the file from, files will be trashed immediately, with no confirmation dialog. Applies the same way to undelete.'
+        self._confirm_trashing_files.setToolTip( ClientGUIFunctions.WrapToolTip( tt ) )
         
-        self._confirm_archive.setChecked( HC.options[ 'confirm_archive' ] )
+        self._confirm_archiving_files.setChecked( self._new_options.GetBoolean( 'confirm_archiving_files' ) )
         
         self._confirm_multiple_local_file_services_copy.setChecked( self._new_options.GetBoolean( 'confirm_multiple_local_file_services_copy' ) )
         self._confirm_multiple_local_file_services_move.setChecked( self._new_options.GetBoolean( 'confirm_multiple_local_file_services_move' ) )
@@ -118,9 +118,9 @@ class FilesAndTrashPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         self._only_show_delete_from_all_local_domains_when_filtering.setChecked( self._new_options.GetBoolean( 'only_show_delete_from_all_local_domains_when_filtering' ) )
         self._archive_delete_commit_panel_delays_multiple_delete_choices.setChecked( self._new_options.GetBoolean( 'archive_delete_commit_panel_delays_multiple_delete_choices' ) )
         
-        self._remove_filtered_files.setChecked( HC.options[ 'remove_filtered_files' ] )
+        self._remove_filtered_files_from_view.setChecked( self._new_options.GetBoolean( 'remove_filtered_files_from_view' ) )
         self._remove_filtered_files_even_when_skipped.setChecked( self._new_options.GetBoolean( 'remove_filtered_files_even_when_skipped' ) )
-        self._remove_trashed_files.setChecked( HC.options[ 'remove_trashed_files' ] )
+        self._remove_trashed_files_from_view.setChecked( self._new_options.GetBoolean( 'remove_trashed_files_from_view' ) )
         self._remove_local_domain_moved_files.setChecked( self._new_options.GetBoolean( 'remove_local_domain_moved_files' ) )
         self._trash_max_age.SetValue( HC.options[ 'trash_max_age' ] )
         self._trash_max_size.SetValue( HC.options[ 'trash_max_size' ] )
@@ -158,17 +158,17 @@ class FilesAndTrashPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         rows = []
         
         rows.append( ( 'When copying file hashes, prefix with booru-friendly hash type: ', self._prefix_hash_when_copying ) )
-        rows.append( ( 'Confirm sending files to trash: ', self._confirm_trash ) )
-        rows.append( ( 'Confirm sending more than one file to archive or inbox: ', self._confirm_archive ) )
+        rows.append( ( 'Confirm sending files to trash: ', self._confirm_trashing_files ) )
+        rows.append( ( 'Confirm sending more than one file to archive or inbox: ', self._confirm_archiving_files ) )
         rows.append( ( 'Confirm when copying files across local file domains: ', self._confirm_multiple_local_file_services_copy ) )
         rows.append( ( 'Confirm when moving files across local file domains: ', self._confirm_multiple_local_file_services_move ) )
-        rows.append( ( 'When physically deleting files or folders, send them to the OS\'s recycle bin: ', self._delete_to_recycle_bin ) )
+        rows.append( ( 'When physically deleting files or folders, send them to the OS\'s recycle bin: ', self._physically_delete_files_to_recycle_bin ) )
         rows.append( ( 'When maintenance physically deletes files, wait this long between each delete: ', self._ms_to_wait_between_physical_file_deletes ) )
         rows.append( ( 'When finishing archive/delete filtering, always delete from all possible domains: ', self._only_show_delete_from_all_local_domains_when_filtering ) )
         rows.append( ( 'When finishing archive/delete filtering, delay activation of multiple deletion choice buttons: ', self._archive_delete_commit_panel_delays_multiple_delete_choices ) )
-        rows.append( ( 'Remove files from view when they are archive/delete filtered: ', self._remove_filtered_files ) )
+        rows.append( ( 'Remove files from view when they are archive/delete filtered: ', self._remove_filtered_files_from_view ) )
         rows.append( ( '--even skipped files: ', self._remove_filtered_files_even_when_skipped ) )
-        rows.append( ( 'Remove files from view when they are sent to the trash: ', self._remove_trashed_files ) )
+        rows.append( ( 'Remove files from view when they are sent to the trash: ', self._remove_trashed_files_from_view ) )
         rows.append( ( 'Remove files from view when they are moved to another local file domain: ', self._remove_local_domain_moved_files ) )
         rows.append( ( 'Number of hours a file will stay in the trash before being deleted: ', self._trash_max_age ) )
         rows.append( ( 'Maximum size of trash (MB): ', self._trash_max_size ) )
@@ -218,7 +218,7 @@ class FilesAndTrashPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         self._delete_lock_for_archived_files.clicked.connect( self._UpdateLockControls )
         
-        self._remove_filtered_files.clicked.connect( self._UpdateRemoveFiltered )
+        self._remove_filtered_files_from_view.clicked.connect( self._UpdateRemoveFiltered )
         
         self._use_advanced_file_deletion_dialog.clicked.connect( self._UpdateAdvancedControls )
         
@@ -259,7 +259,7 @@ class FilesAndTrashPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
     
     def _UpdateRemoveFiltered( self ):
         
-        self._remove_filtered_files_even_when_skipped.setEnabled( self._remove_filtered_files.isChecked() )
+        self._remove_filtered_files_even_when_skipped.setEnabled( self._remove_filtered_files_from_view.isChecked() )
         
     
     def _UpdateLockControls( self ):
@@ -273,12 +273,12 @@ class FilesAndTrashPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         self._new_options.SetBoolean( 'prefix_hash_when_copying', self._prefix_hash_when_copying.isChecked() )
         
-        HC.options[ 'delete_to_recycle_bin' ] = self._delete_to_recycle_bin.isChecked()
-        HC.options[ 'confirm_trash' ] = self._confirm_trash.isChecked()
-        HC.options[ 'confirm_archive' ] = self._confirm_archive.isChecked()
-        HC.options[ 'remove_filtered_files' ] = self._remove_filtered_files.isChecked()
+        self._new_options.SetBoolean( 'physically_delete_files_to_recycle_bin', self._physically_delete_files_to_recycle_bin.isChecked() )
+        self._new_options.SetBoolean( 'confirm_trashing_files', self._confirm_trashing_files.isChecked() )
+        self._new_options.SetBoolean( 'confirm_archiving_files', self._confirm_archiving_files.isChecked() )
+        self._new_options.SetBoolean( 'remove_filtered_files_from_view', self._remove_filtered_files_from_view.isChecked() )
         self._new_options.SetBoolean( 'remove_filtered_files_even_when_skipped', self._remove_filtered_files_even_when_skipped.isChecked() )
-        HC.options[ 'remove_trashed_files' ] = self._remove_trashed_files.isChecked()
+        self._new_options.SetBoolean( 'remove_trashed_files_from_view', self._remove_trashed_files_from_view.isChecked() )
         self._new_options.SetBoolean( 'remove_local_domain_moved_files', self._remove_local_domain_moved_files.isChecked() )
         HC.options[ 'trash_max_age' ] = self._trash_max_age.GetValue()
         HC.options[ 'trash_max_size' ] = self._trash_max_size.GetValue()

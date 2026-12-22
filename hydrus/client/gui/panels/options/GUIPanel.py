@@ -122,7 +122,7 @@ class GUIPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
         
         self._app_display_name.setText( self._new_options.GetString( 'app_display_name' ) )
         
-        self._confirm_client_exit.setChecked( HC.options[ 'confirm_client_exit' ] )
+        self._confirm_client_exit.setChecked( self._new_options.GetBoolean( 'confirm_client_exit' ) )
         self._test_session_exit_signal.setChecked( self._new_options.GetBoolean( 'test_session_exit_signal' ) )
         
         self._always_show_iso_time.setChecked( self._new_options.GetBoolean( 'always_show_iso_time' ) )
@@ -382,8 +382,7 @@ class GUIPanel( ClientGUIOptionsPanelBase.OptionsPagePanel ):
     
     def UpdateOptions( self ):
         
-        HC.options[ 'confirm_client_exit' ] = self._confirm_client_exit.isChecked()
-        
+        self._new_options.SetBoolean( 'confirm_client_exit', self._confirm_client_exit.isChecked() )
         self._new_options.SetBoolean( 'test_session_exit_signal', self._test_session_exit_signal.isChecked() )
         self._new_options.SetBoolean( 'always_show_iso_time', self._always_show_iso_time.isChecked() )
         self._new_options.SetBoolean( 'make_child_frames_qt_tool', not self._not_make_child_frames_qt_tool.isChecked() )

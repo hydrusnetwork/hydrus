@@ -15,25 +15,23 @@ def GetClientDefaultOptions():
     
     options = {}
     
-    options[ 'export_path' ] = None
+    # noneable
+    options[ 'export_path' ] = None # and rename
+    options[ 'password' ] = None # bytes or string?
+    
+    options[ 'animation_start_position' ] = 0.0 # 0.0-1.0; convert to int, rename to percent
     options[ 'hpos' ] = 400
     options[ 'vpos' ] = -240
-    options[ 'thumbnail_dimensions' ] = [ 150, 125 ]
-    options[ 'password' ] = None
-    options[ 'default_gui_session' ] = CC.LAST_SESSION_SESSION_NAME
+    options[ 'thumbnail_dimensions' ] = [ 150, 125 ] # rename
+    
+    # noneable
     options[ 'idle_period' ] = 60 * 30
     options[ 'idle_mouse_period' ] = 60 * 10
-    options[ 'idle_normal' ] = True
     options[ 'trash_max_age' ] = 72
-    options[ 'trash_max_size' ] = 2048
-    options[ 'remove_trashed_files' ] = False
-    options[ 'remove_filtered_files' ] = False
-    options[ 'confirm_trash' ] = True
-    options[ 'confirm_archive' ] = True
+    options[ 'trash_max_size' ] = 2048 # is MB, convert to bytes and a bytes control
     options[ 'gallery_file_limit' ] = 2000
-    options[ 'delete_to_recycle_bin' ] = True
-    options[ 'animation_start_position' ] = 0.0
-    options[ 'hide_preview' ] = False
+    
+    options[ 'default_gui_session' ] = CC.LAST_SESSION_SESSION_NAME
     
     regex_favourites = []
     
@@ -55,10 +53,6 @@ def GetClientDefaultOptions():
     default_namespace_colours[ '' ] = ( 0, 111, 250 )
     
     options[ 'namespace_colours' ] = default_namespace_colours
-    
-    options[ 'proxy' ] = None
-    
-    options[ 'confirm_client_exit' ] = False
     
     return options
     
