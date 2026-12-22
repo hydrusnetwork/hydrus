@@ -18,6 +18,7 @@ def GetClientDefaultOptions():
     # noneable
     options[ 'export_path' ] = None # and rename
     options[ 'password' ] = None # bytes or string?
+    options[ 'default_gui_session' ] = CC.LAST_SESSION_SESSION_NAME
     
     options[ 'animation_start_position' ] = 0.0 # 0.0-1.0; convert to int, rename to percent
     options[ 'hpos' ] = 400
@@ -30,8 +31,6 @@ def GetClientDefaultOptions():
     options[ 'trash_max_age' ] = 72
     options[ 'trash_max_size' ] = 2048 # is MB, convert to bytes and a bytes control
     options[ 'gallery_file_limit' ] = 2000
-    
-    options[ 'default_gui_session' ] = CC.LAST_SESSION_SESSION_NAME
     
     regex_favourites = []
     
