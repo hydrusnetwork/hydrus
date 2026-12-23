@@ -7265,7 +7265,7 @@ class DB( HydrusDB.HydrusDB ):
                 
                 HydrusData.PrintException( e )
                 
-                message = 'Trying to migrate some options values failed! Some of your options will have reset to default values. Please let hydrus dev know!'
+                message = 'Trying to migrate some options values failed! Some of your checkbox options will have reset to default values. Please let hydrus dev know!'
                 
                 self.pub_initial_message( message )
                 

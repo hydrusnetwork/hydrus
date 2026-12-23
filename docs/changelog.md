@@ -7,6 +7,47 @@ title: Changelog
 !!! note
     This is the new changelog, only the most recent builds. For all versions, see the [old changelog](old_changelog.html).
 
+## [Version 700](https://github.com/hydrusnetwork/hydrus/releases/tag/v700)
+
+### refresh rates
+
+* hydrus is now aware of your monitors' refresh rates and keeps track of your fastest (while capping it to a 30-480 bound to catch crazy situations). the core hydrus UI animation timer is no longer set at 5ms but instead works a little faster than your fastest refresh rate
+* the thumbnail animation system is no longer locked to 60Hz but instead follows your fastest refresh rate. it works correct, no Gamebryo physics here
+* a new setting under `options->gui` lets you force a different animation refresh rate, so if you want 5Hz or your Docker is reporting a silly number, go for it
+* these numbers are now reported in `help->about`
+
+### audio playback size
+
+* you can now customise the initial size of the audio media player under `options->media playback`. default values are what was previously hardcoded--360x240
+* audio players can now be properly zoomed in, larger than 100%
+* if you have image art in your audio player, it now scales correctly in the QtMediaPlayer on resizes
+* audio players are still locked to 'show at canvas fit/100%' on initial show, but I think a good next step here would be to open these options up. let me know how this part goes and I'll come back here
+
+### misc
+
+* Mr Bones now tells you the size of your largest currently imported file
+* added three new checkboxes to `options->tag editing` to govern whether, by default, parent and sibling decoration should appear on _suggestion_ taglists like 'recent tags' and such. previously, they used the same settings as the primary taglist. I'd like to pipe these options into the list right-click menu too, somehow, or even just have memory of what you set last. let me know what you think
+* the new 'external lookups' panel in the manage tags dialog suggested tags system has a new 'download' submenu for parsed urls. it'll send the URL straight to a new 'urls' downloader page in the background
+* thanks to a user, copying a negated namespace or wildcard text (like `-creator:*` or `-t*st` ) from a search predicate now correctly copies the negated text (previously it was always dumping the inclusive version) (issue #1987)
+* to reduce confusion, the 'edit Client API permissions' panel now hides the specific permission list and tag filter if you click 'permits everything'
+
+### client api
+
+* `/manage_database/mr_bones` now gives the new `largest_filesize` number
+* the hydrus server core now handles HEAD requests properly and efficiently. HEAD requests work like a GET but with no response data, only header metadata, and are requested by browsers and other downloaders sometimes to check if files are still available, have been modified or moved, that sort of thing. they are a quick way to check a URL without getting the full content
+* previously, hydrus was doing a quiet default behaviour where it'd just render the GET for a HEAD, which for our purposes meant loading up and streaming whole files just for quick status requests
+* this situation is resolved, and HEAD requests now skip the actual body correctly. I don't _think_ that any of my Client API GETs do a huge amount of CPU, so I haven't tried to add additional optimisations and the HEAD remains Content-Length precise and such; it just now doesn't waste time. this mostly affected file requests, and we are sorted there now. some download managers should be less laggy when plugging into hydrus. thanks to the users who noticed this, and if you have been profiling the Client API and a third-party client, let me know how it goes
+* added some unit tests to check this
+* Client API version is now 98
+
+### boring stuff
+
+* migrated the final eight booleans from the old options structure to the new. there's like fourteen things left to do now, mostly simple
+* fixed an issue with errors raised when clicking the greyspace of certain lists while their parent dialog was shutting down
+* cleaned up some event handling code with nicer type definitions
+* the search result objects that manage lists of id or media result pairs for the potential pairs system are now thread-safe. we had an issue recently where my new deferred delete tech caused a miscount for one guy, it seems because of two workers poking at the cache at the same time, and I patched it at the time with some hacky count guard; now all the access is atomic and this class of issues shouldn't happen here again
+* using the 'update selected with current options' button on the gallery import or watcher pages now triggers an update for the highlighted import/watcher panel, so if you do this while highlighted, you'll see those changes immediately
+
 ## [Version 699](https://github.com/hydrusnetwork/hydrus/releases/tag/v699)
 
 ### tag suggestions
@@ -390,61 +431,3 @@ title: Changelog
 * executable definitions now have a page parser to parse metadata documents in prep for tag suggestions, but there's no UI for it yet
 * moved `Switch to main window when creating new file search page from media viewer` from `options->gui` to `options->media viewer`
 * brought `Pillow` from `12.3.0` to `13.0.0` for a security update
-
-## [Version 690](https://github.com/hydrusnetwork/hydrus/releases/tag/v690)
-
-### more treeview improvements
-
-* the user who has been working on the treeview experiment (under `options->gui pages` if you want to try it out!) has sent in more improvements (#2101)--
-* shift-double-click on a page entry in the treeview now does a page rename
-* the treeview page entries can now catch file drag and drops!
-* the cog icon has a new 'style/display' submenu with the alternate-row-colour setting and a new hide/show focus rectangle option
-* some bottom-label/page-name desync issues are fixed
-* fix when a page is first activated inside a notebook after selection moves from a different parent notebook, the parent notebook node would be highlighted instead of the activated page
-* fix the 'expand all' isnt enabled when i have a pages of pages inside another, and collapse the inner one (and the inverse situation)
-* fix some other small selection/activation bugs, clean up and consolidate some redundant code
-
-### no more shutdown maintenance
-
-* I have completely removed the 'do maintenance on shutdown' system. this system was old, creaky, inefficient, occasionally confusing, and had to jump through several unusual hoops to still work. it used to do a bunch of stuff, but I had whittled it down, over years, to just database analysis and repo processing work. removing it completely satisfies a long-term KISS plan
-* going forward, I will continue to push on maintenance work working in small increments in convenient invisible ways. ideally, most users should never care or have to bother with maintenance. I may add a 'yeah go nuts do work now' button for a convenient 'just do idle work now' mode in future, but for now, the plumbing behind shutdown is a bit simpler and a shutdown should now always be as prompt as possible
-* the related settings under `options->maintenance and processing` are removed, and the shortcut that did 'shutdown and force maintenance' now just does a normal shutdown
-
-### manage tags
-
-* _the manage tags dialog has more options on what happens when you enter tags. delete confirmations only take one 'yes' click, but it also interrupts you more when you are about to do something with no easy undo_
-* the 'confirm remove/petition tags on explicit delete actions' cog icon setting, which used to only apply on hitting the delete key on the taglist or the 'remove tags' button is now 'confirm remove/petition tags' and applies to all potential removes. instead of making a second yes/no dialog, it forces the action choice dialog to show even if there is only one available action (the delete/petition)
-* the action confirmation now appears even if there is only one action to do if that action is an undelete, clear deletion record, rescind pend, or rescind petitioned call
-* by default, the autocomplete paste button now only does add/pend actions (so if you paste tags that are already in the list, it will not offer to delete them or rescind pends or whatever), but you can allow it to do delete/petition, resind pend/petition, and clear deletion record if you like under a new cog icon submenu
-* by default, autocomplete tag entry can trigger any action except clear deletion record (add, delete, pend, petition, rescind pend, rescind petition), but you can configure it under a similar submenu
-* double-clicking the list to 'activate' it can now trigger any action (add, delete. clear deletion record, pend, petition, rescind pend, rescind petition). adding a tag from the tag suggestion boxes is the same (sans 'clear deletion record'), but since those lists filter themselves by tags already in the list, It'd be tricky to pull off one of the 'removes'
-* hitting the delete key on a list selection or hitting 'remove tags' button can now trigger delete, petition, rescind pend, or clear delete record outcomes
-* this retires the old 'allow remove/petition result on tag input for already existing tag', which was always a muddy fudge that I could never remember the precise meaning of
-* when you enter tags, there are more dialog labels to cover different situations. previously it would erroneously say 'of the 1 files being managed, some have that tag, but not all of them do' when showing the new add/clear deleted record choice, but now it handles stuff like that properly. further, it mentions if an 'add' action involves an undelete
-
-### related tags
-
-* _related tags works better in some clever ways; you don't have to do anything_
-* you can now customise whether 'related tags' starts with "just for my files" and "siblings and parents" on/off when the manage tags dialog boots. there's a cog icon on the related tags panel, and complementary checkboxes added to `options->tag suggestions->related tags`
-* the related tags search system does some smarter sibling lookups when it weights search and result tags, now weighting by the _ideal_ tag even when you search not in the sibling/parent space. if you don't want to receive any 'series' tags in your results, it will now stop giving you unnamespaced suggestions that sibling to a series tag. same deal for its searching tech
-* I have made significant improvements in how the 'related tags' list is filtered of tags that already exist in the list, so that it should be better about not suggesting a storage tag when a tag already in the list shares the same ideal tag or already includes the suggested via a parent implication. there are still a couple small holes here, but the improvement was enough that I have removed all the ugly and annoying filtering at the db level, saving some lookup time and making it so if you repeal an already-pending (tag repos) or already-current (local tags) tag, the 'related tags' list is probably going to spontaneously list it, since it already found that guy, knows it is important, and was actually hiding it already. it just makes for a more reactive list that you don't need to refresh so much if you remove something by mistake
-
-### import options
-
-* the 'import options' button-with-menu-arrow widget you see on every importer now allows you to edit the default import options (essentially just opening the `options->import options` panel on its own) from the menu. you can also open it from the edit panel itself with a new 'edit defaults' button. if you change the defaults, the panel should update on ok to show any new actual options inheritance
-* fixed the 'favourites' list in import options panel not sorting on init
-* fixed an error when trying to delete one favourite
-
-### couple of mpv things
-
-* updated the default_mpv.conf with formatting, some opening explanation blurb, and consolidated the info in the experimental confs into it as examples for the advanced user to check out. updated the label in the options help too; ask a chatbot works well for navigating the excellent-but-monstrous docs here: https://mpv.io/manual/master/
-* mpv `[error]`s of `Your platform doesn't support hardware accelerated X` are now ignored; previously they'd spam to log but the file would render fine
-
-### boring cleanup and little fixes
-
-* fixed `database->db maintenance->get tables using definitions`, which was failing due to a missing subclass method definition in one of the duplicate-file db modules
-* added a safety catch for file import or gallery download jobs so they always always get a status set, even if an error handler is supposed to but then fails; if nothing is set by an error handler, the job is set as error. we had one instance of this recently that had a looping file import job that was failing to set some sort of skip/ignore/error status because a backing daemon had shut down early
-* split the existing 'shutdown' exceptions into 'daemon' vs 'program' shutdown, so catchers can better handle the two situations
-* moved the client thumbnail cache to its own file, `ClientCacheThumbnails`, and wrote some new thumbnail sizing intention infrastructure
-* moved all the hydrus core thumbnail code to its own file `HydrusImageThumbnails`
-* moved the filetype determination code out to its own file `HydrusFileTypeDetermination`
